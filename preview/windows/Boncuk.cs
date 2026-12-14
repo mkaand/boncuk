@@ -17,6 +17,11 @@ namespace Boncuk {
         [STAThread]
         private static int Main(string[] args) {
             try {
+                if (args.Length == 2 && args[0] == "--export-icon") {
+                    using (var icon = PawIcon.Create())
+                    using (var stream = File.Create(args[1])) icon.Save(stream);
+                    return 0;
+                }
                 string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "frames");
                 BitmapSource[] frames = LoadFrames(path, "", WalkCadence.FrameCount);
                 var rest = new RestFrames(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "rest"));
@@ -27,14 +32,14 @@ namespace Boncuk {
                     }
                     if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
                         WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
-                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest()) return 1;
+                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !Preferences.SelfTest()) return 1;
                     return 0;
                 }
                 Application app = new Application();
                 app.ShutdownMode = ShutdownMode.OnMainWindowClose;
                 return app.Run(new PetWindow(frames, rest));
             } catch (Exception ex) {
-                if (!args.Contains("--validate") && !args.Contains("--self-test")) MessageBox.Show(ex.Message, "Boncuk", MessageBoxButton.OK, MessageBoxImage.Error);
+                if (!args.Contains("--validate") && !args.Contains("--self-test") && !args.Contains("--export-icon")) MessageBox.Show(ex.Message, "Boncuk", MessageBoxButton.OK, MessageBoxImage.Error);
                 return 1;
             }
         }
@@ -131,6 +136,7 @@ namespace Boncuk {
         private readonly Random random;
         private double duration;
         private bool interaction;
+        internal Activity ActivityLevel = Activity.Normal;
         internal bool IsInteracting { get { return interaction; } }
         internal PetState State { get; private set; }
         internal PetMode Mode { get; private set; }
@@ -151,6 +157,7 @@ namespace Boncuk {
                     case PetState.Stretch: duration = Seconds(2, 3); break;
                     default: duration = Seconds(4, 7); break;
                 }
+                duration *= Preferences.ActivityMultiplier(ActivityLevel, state);
             }
         }
         internal void SetMode(PetMode mode) { Mode = mode; Enter(PetState.Walk); }
@@ -256,7 +263,8 @@ namespace Boncuk {
         private readonly Forms.ContextMenuStrip menu;
         private readonly Forms.ToolStripMenuItem pauseItem;
         private readonly Forms.ToolStripMenuItem autoItem, demoItem;
-        private bool paused, hidden, pointerDown, dragging;
+        private bool paused, hidden, pointerDown, dragging, settingsOpen;
+        private Preferences preferences = Preferences.Load(Preferences.DefaultPath);
         private Point pointerOrigin;
         private double dragOrigin;
         private Forms.ToolStripMenuItem hideItem;
@@ -275,7 +283,9 @@ namespace Boncuk {
             ShowInTaskbar = false;
             ShowActivated = false;
             WindowStartupLocation = WindowStartupLocation.Manual;
-            Width = 180; Height = 132;
+            Width = 180 * preferences.Scale; Height = 132 * preferences.Scale;
+            Topmost = preferences.AlwaysOnTop; behavior.ActivityLevel = preferences.ActivityLevel;
+            behavior.SetMode(PetMode.Auto);
             sprite = new Image { Source = frames[0], Stretch = Stretch.Fill,
                 RenderTransformOrigin = new Point(.5, .5), RenderTransform = facing };
             RenderOptions.SetBitmapScalingMode(sprite, BitmapScalingMode.NearestNeighbor);
@@ -308,6 +318,7 @@ namespace Boncuk {
             hideItem = new Forms.ToolStripMenuItem("Hide Boncuk");
             hideItem.Click += delegate { Dispatcher.BeginInvoke(new Action(ToggleHidden)); };
             menu.Items.Add(hideItem);
+            menu.Items.Add("Settings...", null, delegate { Dispatcher.BeginInvoke(new Action(OpenSettings)); });
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("Quit Boncuk", null, delegate { Dispatcher.BeginInvoke(new Action(Close)); });
             pawIcon = PawIcon.Create();
@@ -323,6 +334,30 @@ namespace Boncuk {
             timer.Tick += Tick;
             Loaded += delegate { clock.Restart(); timer.Start(); };
             Closed += delegate { timer.Stop(); tray.Visible = false; tray.Dispose(); menu.Dispose(); pawIcon.Dispose(); };
+        }
+
+        private void OpenSettings() {
+            if (settingsOpen) return;
+            settingsOpen = true;
+            try {
+                var dialog = new SettingsWindow(preferences);
+                if (dialog.ShowDialog() == true) {
+                    var chosen = dialog.Result;
+                    try { chosen.Save(Preferences.DefaultPath); }
+                    catch (Exception ex) {
+                        MessageBox.Show("Could not save preferences: " + ex.Message, "Boncuk Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+                    double center = Left + Width / 2;
+                    preferences = chosen;
+                    Width = 180 * preferences.Scale; Height = 132 * preferences.Scale;
+                    Topmost = preferences.AlwaysOnTop;
+                    behavior.ActivityLevel = preferences.ActivityLevel;
+                    Rect area = SystemParameters.WorkArea;
+                    Left = Math.Max(area.Left, Math.Min(Math.Max(area.Left, area.Right - Width), center - Width / 2));
+                    Top = area.Bottom - Height;
+                }
+            } finally { settingsOpen = false; clock.Restart(); }
         }
 
         private void ToggleHidden() {
@@ -364,7 +399,7 @@ namespace Boncuk {
             bool wasDrag = dragging;
             pointerDown = false; dragging = false;
             ReleaseMouseCapture(); clock.Restart();
-            if (!wasDrag && !paused && behavior.ReactToPet()) {
+            if (!wasDrag && !paused && preferences.ClickReaction && behavior.ReactToPet()) {
                 frameIndex = 0; animationMs = 0; ShowPose();
             }
             e.Handled = true;
@@ -415,7 +450,7 @@ namespace Boncuk {
             double max = Math.Max(area.Left, area.Right - Width);
             Top = area.Bottom - Height;
             Left = Math.Max(area.Left, Math.Min(max, Left));
-            if (paused || hidden || pointerDown) return;
+            if (paused || hidden || pointerDown || settingsOpen) return;
             // Keep the pet anchored while the visual bridge plays. Do not consume
             // behavior time or stride distance during a pose change.
             if (IsTransitioning) {
@@ -426,7 +461,7 @@ namespace Boncuk {
                 animationMs += dt;
                 while (animationMs >= WalkCadence.Duration(frameIndex)) {
                     animationMs -= WalkCadence.Duration(frameIndex);
-                    double next = Left + WalkCadence.DistancePerFrame * direction;
+                    double next = Left + WalkCadence.DistancePerFrame * preferences.Scale * direction;
                     if (next >= max) { next = max; direction = -1; }
                     else if (next <= area.Left) { next = area.Left; direction = 1; }
                     Left = next;
