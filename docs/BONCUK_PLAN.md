@@ -1,6 +1,6 @@
 # Boncuk development plan
 
-**Status:** Foundation in progress; owner approved the slimmer, longer, stripe-free character direction. A private walking-only preview is in preparation.
+**Status:** Foundation in progress; owner approved the slimmer, longer, stripe-free character direction. Windows walking v0.0.6 is owner-accepted; autonomous preview v0.0.8 is CI-verified.
 
 ## Product intent
 
@@ -29,7 +29,7 @@ Keep identity and behavior data separate from the platform shell. No AI, cloud s
 
 - Preserve the original [MIT code license](../LICENSE) and upstream attribution.
 - [Yoko demo artwork](../LICENSE-ASSETS.md) is NOT MIT-licensed. Do not ship, repackage or republish it in Boncuk releases without separate permission. Audit inherited artwork, previews, fixtures and build dependencies before publishing any Boncuk release; if needed, seek permission or replace restricted assets and review the public fork's inherited contents and history.
-- Keep original pet photos, videos, private prompts, unapproved drafts and credentials outside Git and public CI. Use approved, original character derivatives only after explicit publication approval and a rights review.
+- Keep original pet photos, videos, private prompts, unapproved drafts and credentials outside Git and public CI. On 2026-12-14 the owner expressly authorized publishing original Boncuk pixel-art animations and frames in the public repository. Publish only those derivatives and preview builds, never the source photographs/videos, private prompts or Yoko assets. A broader standalone artwork license has not yet been selected; retain the upstream separate asset notice.
 - Use [the production skill](../SKILL.md) for validation, with the owner's approved Boncuk-specific workflow: batch animation review rather than individual owner approvals. Preserve identity, validate each clip internally, and review the working package with the owner. Do not overwrite approved artwork or installed apps.
 
 ## Verification
