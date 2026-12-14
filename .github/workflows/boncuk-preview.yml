@@ -40,8 +40,22 @@ jobs:
             } finally { $bitmap.Dispose() }
           }
           $exe = Join-Path $PWD 'dist/Boncuk.exe'
+          $p = Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw 'Activity cycle self-test failed' }
           $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
-          if ($p.ExitCode -ne 0) { throw 'Valid fixture rejected' }
+          if ($p.ExitCode -ne 0) { throw 'Valid walking fixture rejected' }
+          $idle = Join-Path $dir 'idle'
+          New-Item -ItemType Directory -Path $idle -Force | Out-Null
+          0..2 | ForEach-Object {
+            $name = '{0:D2}.png' -f $_
+            Copy-Item (Join-Path $dir $name) (Join-Path $idle $name)
+          }
+          $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw 'Valid seated fixture rejected' }
+          Remove-Item (Join-Path $idle '02.png')
+          $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
+          if ($p.ExitCode -ne 1) { throw 'Incomplete seated set not rejected' }
+          Remove-Item $idle -Recurse -Force
           Remove-Item (Join-Path $dir '05.png')
           $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
           if ($p.ExitCode -ne 1) { throw 'Missing frame was not rejected' }
