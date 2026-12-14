@@ -35,3 +35,7 @@ Owner authorized original pixel animation publication. Imported 34 exact v0.0.8 
 ## 0.1.0-alpha.1 candidate
 
 Adds an anchored 180 ms opacity blend between states. The blend is not a physical pose interpolation; transition time does not consume stride or state duration. Pause and hidden states suspend transition progression. Accepted 24 walking frames and 30 ms / 2 DIP cadence unchanged. Physical interaction, appearance and transition tests remain NOT TESTED.
+
+## 0.1.0-alpha.2 candidate
+
+Adds local preference parsing, atomic replacement, size-scaled stride, activity-dependent future state durations, settings appearance and opt-in click/topmost controls; embeds the accepted tray paw icon in the executable. No sprite changes. Physical settings interaction, DPI, performance and new alpha visual behavior remain NOT TESTED. No auto-start or system policy changes.
