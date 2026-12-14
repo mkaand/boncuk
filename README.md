@@ -66,7 +66,7 @@ See the [development plan](docs/BONCUK_PLAN.md) and [changelog](CHANGELOG.md).
 
 ## Versioning
 
-[VERSION](VERSION) is the canonical Semantic Versioning source for the Windows assembly, tray label and CI artifact name. Alpha builds use prerelease identifiers; stable releases require explicit acceptance. GitHub tags and downloadable releases are separate from CI artifacts.
+[VERSION](VERSION) is the canonical Semantic Versioning source for the Windows assembly, tray label and CI artifact name. Alpha builds use prerelease identifiers; stable releases require explicit acceptance. Successful main-branch CI creates immutable alpha version tags; existing tags are never moved. Downloadable GitHub Releases remain separate from CI artifacts.
 
 ## Credits and license
 
