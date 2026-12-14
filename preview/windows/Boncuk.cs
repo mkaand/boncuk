@@ -12,8 +12,8 @@ using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 
-[assembly: AssemblyVersion("0.0.5.0")]
-[assembly: AssemblyFileVersion("0.0.5.0")]
+[assembly: AssemblyVersion("0.0.6.0")]
+[assembly: AssemblyFileVersion("0.0.6.0")]
 
 namespace Boncuk {
     internal static class Program {
@@ -27,8 +27,8 @@ namespace Boncuk {
                     using (var icon = PawIcon.Create()) {
                         if (icon.Width != 32 || icon.Height != 32) return 1;
                     }
-                    if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 40 ||
-                        WalkCadence.Duration(23) != 40 || WalkCadence.CycleMs != 960 ||
+                    if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
+                        WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
                         Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001) return 1;
                     return 0;
                 }
@@ -62,9 +62,9 @@ namespace Boncuk {
     // raster pose advances exactly 2 DIP at 0.75 display/source scale.
     internal static class WalkCadence {
         internal const int FrameCount = 24;
-        internal const int FrameMs = 40;
-        internal const double Speed = 50.0;
-        internal const double DistancePerFrame = Speed * FrameMs / 1000.0;
+        internal const int FrameMs = 30;
+        internal const double DistancePerFrame = 2.0;
+        internal const double Speed = DistancePerFrame * 1000.0 / FrameMs;
         internal static int Duration(int index) { return FrameMs; }
         internal static int CycleMs { get { return FrameCount * FrameMs; } }
     }
@@ -146,11 +146,11 @@ namespace Boncuk {
             menu.Items.Add(pauseItem);
             menu.Items.Add("Quit Boncuk", null, delegate { Dispatcher.BeginInvoke(new Action(Close)); });
             pawIcon = PawIcon.Create();
-            tray = new Forms.NotifyIcon { Icon = pawIcon, Text = "Boncuk v0.0.5",
+            tray = new Forms.NotifyIcon { Icon = pawIcon, Text = "Boncuk v0.0.6",
                 ContextMenuStrip = menu, Visible = true };
             MouseRightButtonUp += delegate { TogglePause(); };
             timer = new DispatcherTimer(DispatcherPriority.Render);
-            timer.Interval = TimeSpan.FromMilliseconds(20);
+            timer.Interval = TimeSpan.FromMilliseconds(10);
             timer.Tick += Tick;
             Loaded += delegate { clock.Restart(); timer.Start(); };
             Closed += delegate { timer.Stop(); tray.Visible = false; tray.Dispose(); menu.Dispose(); pawIcon.Dispose(); };
