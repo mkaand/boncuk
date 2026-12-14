@@ -22,7 +22,8 @@ jobs:
           New-Item -ItemType Directory -Path $out -Force | Out-Null
           $refs = @('System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll','System.Xaml.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
           $refs += @('WindowsBase.dll','PresentationCore.dll','PresentationFramework.dll') | ForEach-Object { '/reference:' + (Join-Path $wpf $_) }
-          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") @refs 'preview/windows/Boncuk.cs'
+          $source = (Resolve-Path 'preview/windows/Boncuk.cs').Path
+          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") @refs $source
           if ($LASTEXITCODE -ne 0) { throw 'C# compilation failed' }
       - name: Test PNG loader and invalid dimensions
         shell: powershell
