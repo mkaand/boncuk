@@ -68,9 +68,7 @@ jobs:
           $manifest = Get-Content (Join-Path $src 'asset-manifest.json') -Raw | ConvertFrom-Json
           if (@($manifest.gitBlobSha1.PSObject.Properties).Count -ne 34) { throw 'Unexpected asset manifest count' }
           foreach ($entry in $manifest.gitBlobSha1.PSObject.Properties) {
-            if ($entry.Name -notmatch '^(frames/[0-9]{2}|rest/(seated|loaf|sleep|stretch|belly)-[0-9]{2})\.png
-          if-no-files-found: error
-) { throw 'Unexpected asset path' }
+            if ($entry.Name -notmatch '^(frames/[0-9]{2}|rest/(seated|loaf|sleep|stretch|belly)-[0-9]{2})[.]png$') { throw 'Unexpected asset path' }
             $file = Join-Path $src $entry.Name
             $hash = (& git hash-object --no-filters -- $file).Trim()
             if ($LASTEXITCODE -ne 0 -or $hash -ne $entry.Value) { throw "Asset mismatch: $($entry.Name)" }
