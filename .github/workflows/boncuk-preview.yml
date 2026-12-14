@@ -47,7 +47,7 @@ jobs:
           $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw 'Valid fixture rejected' }
           $p = Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru -Wait
-          if ($p.ExitCode -ne 0) { throw 'Paw icon, cadence or behavior self-test failed' }
+          if ($p.ExitCode -ne 0) { throw 'Paw icon, cadence, behavior or interaction self-test failed' }
           Remove-Item (Join-Path $rest 'sleep-03.png')
           $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
           if ($p.ExitCode -ne 1) { throw 'Missing rest frame was not rejected' }
@@ -60,8 +60,30 @@ jobs:
           $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
           if ($p.ExitCode -ne 1) { throw 'Invalid dimensions were not rejected' }
           Remove-Item $dir,$rest -Recurse -Force
+      - name: Verify and stage published Boncuk sprites
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $src = Join-Path $PWD 'preview/windows'
+          $manifest = Get-Content (Join-Path $src 'asset-manifest.json') -Raw | ConvertFrom-Json
+          if (@($manifest.gitBlobSha1.PSObject.Properties).Count -ne 34) { throw 'Unexpected asset manifest count' }
+          foreach ($entry in $manifest.gitBlobSha1.PSObject.Properties) {
+            if ($entry.Name -notmatch '^(frames/[0-9]{2}|rest/(seated|loaf|sleep|stretch|belly)-[0-9]{2})\.png
+          if-no-files-found: error
+) { throw 'Unexpected asset path' }
+            $file = Join-Path $src $entry.Name
+            $hash = (& git hash-object --no-filters -- $file).Trim()
+            if ($LASTEXITCODE -ne 0 -or $hash -ne $entry.Value) { throw "Asset mismatch: $($entry.Name)" }
+            $target = Join-Path (Join-Path $PWD 'dist') $entry.Name
+            New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null
+            Copy-Item -LiteralPath $file -Destination $target
+          }
+          $exe = Join-Path $PWD 'dist/Boncuk.exe'
+          $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw 'Real Boncuk assets failed native validation' }
+          Copy-Item (Join-Path $src 'asset-manifest.json') (Join-Path $PWD 'dist/asset-manifest.json')
       - uses: actions/upload-artifact@v4
         with:
-          name: Boncuk-Windows-preview-exe
-          path: dist/Boncuk.exe
+          name: Boncuk-0.0.9-Windows-preview
+          path: dist/
           if-no-files-found: error
