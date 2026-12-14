@@ -1,6 +1,6 @@
 # Boncuk development plan
 
-**Status:** Foundation in progress; owner approved the slimmer, longer, stripe-free character direction. A private walking-only preview is in preparation.
+**Status:** Foundation in progress; owner approved the slimmer, longer, stripe-free character direction. Private Windows walking preview v0.0.2 accepted (OP-001, 6/6).
 
 ## Product intent
 
@@ -12,7 +12,7 @@ An offline desktop companion inspired by Boncuk, with a reusable character pipel
 | --- | --- | --- |
 | Foundation | Branding, attribution, asset policy, baseline verification | In progress |
 | Character | Private intake, approved identity brief, master art and individual animation reviews | Pending |
-| Windows | Native desktop overlay, shared runtime loader, playback, tray, settings and display/DPI tests | Proposed |
+| Windows | Native walking overlay accepted; idle, shared runtime loader, settings and display/DPI tests pending | In progress |
 | Linux | Evaluate X11 and Wayland separately; desktop overlay, playback, tray and packaging | Proposed |
 | macOS | Preserve upstream compatibility; test a separately branded Boncuk bundle | Proposed |
 | Release | CI, platform acceptance, asset rights review, packaging | Pending |
@@ -36,9 +36,13 @@ Keep identity and behavior data separate from the platform shell. No AI, cloud s
 
 Maintain upstream tests and existing character contracts. Add platform-neutral validation where possible and native smoke tests on each target OS. Record PASS, PARTIAL, FAIL, PENDING or NOT TESTED with evidence. The owner delegates routine CI and merges after successful verification; do not merge failing or unverified runtime changes. No release containing inherited restricted demo assets.
 
+## Accepted baseline: OP-001 (2026-12-14)
+
+Owner reported PASS for EXE launch, taskbar walking, transparent background, edge reversal, tray pause and tray quit (6/6). Build CI [49359578991](https://github.com/mkaand/boncuk/actions/runs/49359578991) passed. Accepted source merge: `e82fd103f605670884ac68ac052128654d0bd905`. No CPU/RAM, multi-monitor or DPI acceptance yet. Preserve the v0.0.2 package as a regression reference.
+
 ## Next work
 
 1. Verify the inherited build and test inventory; establish a baseline without installing anything on owner devices.
 2. Collect private character references and confirm identity.
 3. Evaluate Windows and Linux overlay options and packaging constraints.
-4. Prioritize a walking-only private Windows preview; complete seated idle and both walking directions before claiming a compatible shared runtime or public release.
+4. Walking-only private Windows preview accepted. Add seated idle and autonomous behavior; complete the shared runtime contract before public release.
