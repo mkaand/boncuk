@@ -109,3 +109,29 @@ jobs:
           name: Boncuk-${{ steps.version.outputs.version }}-Windows-preview
           path: dist/
           if-no-files-found: error
+
+  tag-alpha:
+    needs: windows-preview
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create immutable alpha version tag after successful CI
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(tr -d '\r\n' < VERSION)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]; then
+            echo "Not an alpha version; no automatic tag."
+            exit 0
+          fi
+          tag="v$version"
+          existing="$(git ls-remote --tags origin "refs/tags/$tag")"
+          if [[ -n "$existing" ]]; then
+            echo "Tag already exists; leaving it unchanged."
+            exit 0
+          fi
+          git tag "$tag" "$GITHUB_SHA"
+          git push origin "refs/tags/$tag"
