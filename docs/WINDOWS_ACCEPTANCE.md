@@ -19,3 +19,11 @@ Owner reports gait still unnatural. Private video reviewed; no footage committed
 ## OP-004: v0.0.5
 
 Owner reports improved gait, but slower and robotic. Private video reviewed; motion and silhouette suggest stiff torso and limb movement. v0.0.6 candidate retains 2 DIP displacement per pose, reduces dwell to 30 ms (66.67 DIP/s nominal, 720 ms cycle), and uses a refined private texture-warp sequence with continuous swing endpoint velocities, eased foot lift, subtle torso bob and tail sway. Isolated raster stance residual remains at most 0.667 source px. This is not a full skeletal model; visual acceptance and actual timing remain pending. Private video and artwork not committed.
+
+## OP-005: v0.0.6
+
+Owner explicitly accepted the improved walk. Preserve its 24 private frames, 30 ms cadence and 2 DIP stride. Batch future visual acceptance at larger milestones rather than requiring individual approval for every movement. Paw tray icon previously accepted.
+
+## v0.0.8 candidate (combined Sprint 2/3 increment)
+
+Adds independent rest assets (seated and loaf blinks, four-frame subtle sleep breathing, static stretch and belly-up poses), autonomous state selection, demo and manual pose selection. Direct pose changes are intentional preview limitations; smooth transitions, full stretch/roll animation and real-screen regression remain pending. Automated behavior tests are seeded; synthetic image fixtures are not distributed. Actual private assets are packaged separately, preserving v0.0.6 walk bytes. Owner desktop acceptance NOT TESTED.
