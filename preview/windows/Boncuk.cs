@@ -12,8 +12,8 @@ using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 
-[assembly: AssemblyVersion("0.0.8.0")]
-[assembly: AssemblyFileVersion("0.0.8.0")]
+[assembly: AssemblyVersion("0.0.9.0")]
+[assembly: AssemblyFileVersion("0.0.9.0")]
 
 namespace Boncuk {
     internal static class Program {
@@ -119,6 +119,8 @@ namespace Boncuk {
         };
         private readonly Random random;
         private double duration;
+        private bool interaction;
+        internal bool IsInteracting { get { return interaction; } }
         internal PetState State { get; private set; }
         internal PetMode Mode { get; private set; }
         internal double Elapsed { get; private set; }
@@ -126,7 +128,7 @@ namespace Boncuk {
         internal Behavior(int seed) { random = new Random(seed); SetMode(PetMode.Auto); }
         private double Seconds(int min, int max) { return random.Next(min, max + 1) * 1000.0; }
         private void Enter(PetState state) {
-            State = state; Elapsed = 0;
+            State = state; Elapsed = 0; interaction = false;
             if (Mode == PetMode.Manual) duration = double.PositiveInfinity;
             else if (Mode == PetMode.Demo) duration = state == PetState.Walk ? 3600 : 4500;
             else {
@@ -142,6 +144,12 @@ namespace Boncuk {
         }
         internal void SetMode(PetMode mode) { Mode = mode; Enter(PetState.Walk); }
         internal void Select(PetState state) { Mode = PetMode.Manual; Enter(state); }
+        // Interaction only interrupts autonomy; manual and demo are explicit overrides.
+        internal bool ReactToPet() {
+            if (Mode != PetMode.Auto) return false;
+            Enter(PetState.Seated); interaction = true; duration = 2400;
+            return true;
+        }
         private PetState Next() {
             if (Mode == PetMode.Demo)
                 return DemoOrder[(Array.IndexOf(DemoOrder, State) + 1) % DemoOrder.Length];
@@ -161,6 +169,7 @@ namespace Boncuk {
             Enter(Next()); return true;
         }
         internal int RestIndex() {
+            if (interaction) return Elapsed < 350 || (Elapsed >= 1200 && Elapsed < 1400) ? 1 : 0;
             if (State == PetState.Seated || State == PetState.Loaf) return Elapsed % 5000 >= 4800 ? 1 : 0;
             if (State == PetState.Sleep) return (int)(Elapsed / 450) % 4;
             return 0;
@@ -188,7 +197,15 @@ namespace Boncuk {
             a.Advance(4850, true);
             if (a.RestIndex() != 1) return false;
             a.Advance(150, true);
-            return a.RestIndex() == 0;
+            if (a.RestIndex() != 0 || a.ReactToPet()) return false;
+            a.SetMode(PetMode.Demo);
+            if (a.ReactToPet()) return false;
+            a.SetMode(PetMode.Auto);
+            if (!a.ReactToPet() || !a.IsInteracting || a.State != PetState.Seated || a.RestIndex() != 1) return false;
+            if (a.Advance(500, false) || a.RestIndex() != 0) return false;
+            if (a.Advance(750, false) || a.RestIndex() != 1) return false;
+            if (!a.Advance(1150, false) || a.IsInteracting || a.Mode != PetMode.Auto) return false;
+            return true;
         }
     }
 
@@ -226,7 +243,10 @@ namespace Boncuk {
         private readonly Forms.ContextMenuStrip menu;
         private readonly Forms.ToolStripMenuItem pauseItem;
         private readonly Forms.ToolStripMenuItem autoItem, demoItem;
-        private bool paused;
+        private bool paused, hidden, pointerDown, dragging;
+        private Point pointerOrigin;
+        private double dragOrigin;
+        private Forms.ToolStripMenuItem hideItem;
         private int direction = 1;
         private double animationMs;
         private int frameIndex;
@@ -267,17 +287,69 @@ namespace Boncuk {
                 });
             }
             menu.Items.Add(poses);
+            hideItem = new Forms.ToolStripMenuItem("Hide Boncuk");
+            hideItem.Click += delegate { Dispatcher.BeginInvoke(new Action(ToggleHidden)); };
+            menu.Items.Add(hideItem);
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("Quit Boncuk", null, delegate { Dispatcher.BeginInvoke(new Action(Close)); });
             pawIcon = PawIcon.Create();
-            tray = new Forms.NotifyIcon { Icon = pawIcon, Text = "Boncuk v0.0.8",
+            tray = new Forms.NotifyIcon { Icon = pawIcon, Text = "Boncuk v0.0.9",
                 ContextMenuStrip = menu, Visible = true };
             MouseRightButtonUp += delegate { TogglePause(); };
+            MouseLeftButtonDown += OnPointerDown;
+            MouseMove += OnPointerMove;
+            MouseLeftButtonUp += OnPointerUp;
+            LostMouseCapture += delegate { pointerDown = false; dragging = false; clock.Restart(); };
             timer = new DispatcherTimer(DispatcherPriority.Render);
             timer.Interval = TimeSpan.FromMilliseconds(10);
             timer.Tick += Tick;
             Loaded += delegate { clock.Restart(); timer.Start(); };
             Closed += delegate { timer.Stop(); tray.Visible = false; tray.Dispose(); menu.Dispose(); pawIcon.Dispose(); };
+        }
+
+        private void ToggleHidden() {
+            hidden = !hidden;
+            if (hidden) {
+                if (IsMouseCaptured) ReleaseMouseCapture();
+                Hide(); timer.Stop();
+            } else {
+                Show(); clock.Restart(); timer.Start();
+            }
+            hideItem.Text = hidden ? "Show Boncuk" : "Hide Boncuk";
+        }
+
+        private void OnPointerDown(object sender, System.Windows.Input.MouseButtonEventArgs e) {
+            if (!CaptureMouse()) return;
+            pointerDown = true; dragging = false;
+            pointerOrigin = PointToScreen(e.GetPosition(this)); dragOrigin = Left;
+            e.Handled = true;
+        }
+
+        private void OnPointerMove(object sender, System.Windows.Input.MouseEventArgs e) {
+            if (!pointerDown || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
+            Point current = PointToScreen(e.GetPosition(this));
+            var source = PresentationSource.FromVisual(this);
+            double scale = source != null && source.CompositionTarget != null ?
+                source.CompositionTarget.TransformToDevice.M11 : 1.0;
+            double dx = (current.X - pointerOrigin.X) / scale;
+            double dy = (current.Y - pointerOrigin.Y) / scale;
+            if (!dragging && Math.Abs(dx) < 4 && Math.Abs(dy) < 4) return;
+            dragging = true;
+            Rect area = SystemParameters.WorkArea;
+            Left = Math.Max(area.Left, Math.Min(Math.Max(area.Left, area.Right - Width), dragOrigin + dx));
+            Top = area.Bottom - Height;
+            e.Handled = true;
+        }
+
+        private void OnPointerUp(object sender, System.Windows.Input.MouseButtonEventArgs e) {
+            if (!pointerDown) return;
+            bool wasDrag = dragging;
+            pointerDown = false; dragging = false;
+            ReleaseMouseCapture(); clock.Restart();
+            if (!wasDrag && !paused && behavior.ReactToPet()) {
+                frameIndex = 0; animationMs = 0; ShowPose();
+            }
+            e.Handled = true;
         }
 
         private void TogglePause() {
@@ -310,7 +382,7 @@ namespace Boncuk {
             double max = Math.Max(area.Left, area.Right - Width);
             Top = area.Bottom - Height;
             Left = Math.Max(area.Left, Math.Min(max, Left));
-            if (paused) return;
+            if (paused || hidden || pointerDown) return;
             bool boundary = false;
             if (behavior.State == PetState.Walk) {
                 animationMs += dt;
