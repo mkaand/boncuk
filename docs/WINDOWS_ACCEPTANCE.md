@@ -27,3 +27,7 @@ Owner explicitly accepted the improved walk. Preserve its 24 private frames, 30 
 ## v0.0.8 candidate (combined Sprint 2/3 increment)
 
 Adds independent rest assets (seated and loaf blinks, four-frame subtle sleep breathing, static stretch and belly-up poses), autonomous state selection, demo and manual pose selection. Direct pose changes are intentional preview limitations; smooth transitions, full stretch/roll animation and real-screen regression remain pending. Automated behavior tests are seeded; synthetic image fixtures are not distributed. Actual private assets are packaged separately, preserving v0.0.6 walk bytes. Owner desktop acceptance NOT TESTED.
+
+## v0.0.9 candidate
+
+Owner authorized original pixel animation publication. Imported 34 exact v0.0.8 PNGs, including all 24 unchanged accepted v0.0.6 walking frames; Git blob identities verified. No real photos, videos, prompts or Yoko assets imported. Adds seated blink reaction on click in auto mode, taskbar-constrained drag and tray hide/show. Behavioral interaction self-test and real asset loader validation added; desktop input and visual acceptance pending. Smooth transition art and full stretch/roll remain pending.
