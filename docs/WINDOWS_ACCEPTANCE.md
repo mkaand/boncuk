@@ -15,3 +15,7 @@ Owner accepted paw icon; natural gait remains FAIL. Private video was not publis
 ## OP-003: v0.0.4
 
 Owner reports gait still unnatural. Private video reviewed; no footage committed. The twelve independently generated poses do not provide continuous footfall trajectories. v0.0.5 candidate instead reuses a single character texture and deterministic four-limb trajectories, 24 frames at 40 ms. The desktop translation advances 2 DIP with each pose, 50 DIP/s at nominal cadence. Local isolated paw raster check: worst adjacent stance residual 0.667 source pixels (0.5 DIP at 0.75 scale); does not measure composited, occluded paws or real display motion. Limb articulation is an experimental texture warp, not a biomechanical model. Edge reversal and physical visual acceptance remain pending. Paw icon retained; no private assets published.
+
+## OP-004: v0.0.5
+
+Owner reports improved gait, but slower and robotic. Private video reviewed; motion and silhouette suggest stiff torso and limb movement. v0.0.6 candidate retains 2 DIP displacement per pose, reduces dwell to 30 ms (66.67 DIP/s nominal, 720 ms cycle), and uses a refined private texture-warp sequence with continuous swing endpoint velocities, eased foot lift, subtle torso bob and tail sway. Isolated raster stance residual remains at most 0.667 source px. This is not a full skeletal model; visual acceptance and actual timing remain pending. Private video and artwork not committed.
