@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.1.0--alpha.1-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.1.0--alpha.2-orange)](VERSION)
 [![Windows CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -45,6 +45,8 @@ No PowerShell execution-policy changes, AI subscription, API keys or network con
 - Blinks in response to a left click in Autonomous mode; can be dragged horizontally.
 - Supports pause/resume, hide/show and quit via a custom paw-shaped tray icon.
 - Uses a short anchored visual blend between poses (not yet anatomical transition animation).
+- Settings: four sizes, Calm/Normal/Active behavior, System/Light/Dark settings appearance, always-on-top and click reaction toggles. Preferences are stored locally.
+- The original paw icon is embedded in Boncuk.exe and used in the system tray.
 
 | Platform | Status |
 | --- | --- |
