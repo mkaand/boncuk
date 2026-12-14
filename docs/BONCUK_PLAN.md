@@ -1,6 +1,6 @@
 # Boncuk development plan
 
-**Status:** Foundation in progress; no Boncuk runtime or artwork approved yet.
+**Status:** Foundation in progress; owner approved the slimmer, longer, stripe-free character direction. A private walking-only preview is in preparation.
 
 ## Product intent
 
@@ -30,15 +30,15 @@ Keep identity and behavior data separate from the platform shell. No AI, cloud s
 - Preserve the original [MIT code license](../LICENSE) and upstream attribution.
 - [Yoko demo artwork](../LICENSE-ASSETS.md) is NOT MIT-licensed. Do not ship, repackage or republish it in Boncuk releases without separate permission. Audit inherited artwork, previews, fixtures and build dependencies before publishing any Boncuk release; if needed, seek permission or replace restricted assets and review the public fork's inherited contents and history.
 - Keep original pet photos, videos, private prompts, unapproved drafts and credentials outside Git and public CI. Use approved, original character derivatives only after explicit publication approval and a rights review.
-- Follow [the production skill](../SKILL.md): identity approval, master approval, GIF and validation for each clip, then package acceptance. Do not overwrite approved artwork or installed apps.
+- Use [the production skill](../SKILL.md) for validation, with the owner's approved Boncuk-specific workflow: batch animation review rather than individual owner approvals. Preserve identity, validate each clip internally, and review the working package with the owner. Do not overwrite approved artwork or installed apps.
 
 ## Verification
 
-Maintain upstream tests and existing character contracts. Add platform-neutral validation where possible and native smoke tests on each target OS. Record PASS, PARTIAL, FAIL, PENDING or NOT TESTED with evidence. No merge without owner approval. No release containing inherited restricted demo assets.
+Maintain upstream tests and existing character contracts. Add platform-neutral validation where possible and native smoke tests on each target OS. Record PASS, PARTIAL, FAIL, PENDING or NOT TESTED with evidence. The owner delegates routine CI and merges after successful verification; do not merge failing or unverified runtime changes. No release containing inherited restricted demo assets.
 
 ## Next work
 
 1. Verify the inherited build and test inventory; establish a baseline without installing anything on owner devices.
 2. Collect private character references and confirm identity.
 3. Evaluate Windows and Linux overlay options and packaging constraints.
-4. Produce and approve the core Boncuk animation set before making a Boncuk release.
+4. Prioritize a walking-only private Windows preview; complete seated idle and both walking directions before claiming a compatible shared runtime or public release.
