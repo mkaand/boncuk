@@ -299,7 +299,8 @@ namespace Boncuk {
                 rest.Get(behavior.State, behavior.RestIndex());
             if (!Object.ReferenceEquals(sprite.Source, next)) sprite.Source = next;
             // Idle work is limited to 20 Hz; walking timing is unchanged.
-            timer.Interval = TimeSpan.FromMilliseconds(behavior.State == PetState.Walk ? 10 : 50);
+            TimeSpan interval = TimeSpan.FromMilliseconds(behavior.State == PetState.Walk ? 10 : 50);
+            if (timer.Interval != interval) timer.Interval = interval;
         }
 
         private void Tick(object sender, EventArgs e) {
