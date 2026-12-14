@@ -1,0 +1,34 @@
+name: Boncuk preview
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-preview:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse and test WPF frame loader with synthetic fixtures
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $script = Join-Path $PWD 'preview/windows/Boncuk.ps1'
+          $tokens = $null
+          $errors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$errors)
+          if ($errors.Count) { throw ($errors | Out-String) }
+          Add-Type -AssemblyName System.Drawing
+          $dir = Join-Path $PWD 'preview/windows/frames'
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          0..5 | ForEach-Object {
+            $bitmap = New-Object System.Drawing.Bitmap(240,176)
+            try {
+              $bitmap.SetPixel(20,20,[System.Drawing.Color]::Orange)
+              $bitmap.Save((Join-Path $dir ('{0:D2}.png' -f $_)),[System.Drawing.Imaging.ImageFormat]::Png)
+            } finally { $bitmap.Dispose() }
+          }
+          powershell.exe -NoProfile -STA -File $script -ValidateOnly
+          if ($LASTEXITCODE -ne 0) { throw 'WPF smoke test failed' }
