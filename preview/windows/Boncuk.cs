@@ -12,8 +12,8 @@ using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 
-[assembly: AssemblyVersion("0.0.6.0")]
-[assembly: AssemblyFileVersion("0.0.6.0")]
+[assembly: AssemblyVersion("0.0.8.0")]
+[assembly: AssemblyFileVersion("0.0.8.0")]
 
 namespace Boncuk {
     internal static class Program {
@@ -21,7 +21,8 @@ namespace Boncuk {
         private static int Main(string[] args) {
             try {
                 string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "frames");
-                BitmapSource[] frames = LoadFrames(path);
+                BitmapSource[] frames = LoadFrames(path, "", WalkCadence.FrameCount);
+                var rest = new RestFrames(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "rest"));
                 if (args.Contains("--validate")) return 0;
                 if (args.Contains("--self-test")) {
                     using (var icon = PawIcon.Create()) {
@@ -29,22 +30,22 @@ namespace Boncuk {
                     }
                     if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
                         WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
-                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001) return 1;
+                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest()) return 1;
                     return 0;
                 }
                 Application app = new Application();
                 app.ShutdownMode = ShutdownMode.OnMainWindowClose;
-                return app.Run(new PetWindow(frames));
+                return app.Run(new PetWindow(frames, rest));
             } catch (Exception ex) {
                 if (!args.Contains("--validate") && !args.Contains("--self-test")) MessageBox.Show(ex.Message, "Boncuk", MessageBoxButton.OK, MessageBoxImage.Error);
                 return 1;
             }
         }
 
-        private static BitmapSource[] LoadFrames(string path) {
-            var frames = new BitmapSource[WalkCadence.FrameCount];
+        internal static BitmapSource[] LoadFrames(string path, string prefix, int count) {
+            var frames = new BitmapSource[count];
             for (int i = 0; i < frames.Length; i++) {
-                string file = Path.Combine(path, i.ToString("D2") + ".png");
+                string file = Path.Combine(path, prefix + i.ToString("D2") + ".png");
                 using (var stream = File.OpenRead(file)) {
                     var decoder = new PngBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
                     var bitmap = decoder.Frames[0];
@@ -106,8 +107,116 @@ namespace Boncuk {
         }
     }
 
+    internal enum PetState { Walk, Seated, Loaf, Sleep, Stretch, Belly }
+    internal enum PetMode { Auto, Demo, Manual }
+
+    // No platform or renderer dependency; seeded simulation exercises the
+    // same state selection and phase-gated walk exits used by the window.
+    internal sealed class Behavior {
+        private static readonly PetState[] DemoOrder = {
+            PetState.Walk, PetState.Seated, PetState.Loaf, PetState.Sleep,
+            PetState.Stretch, PetState.Belly
+        };
+        private readonly Random random;
+        private double duration;
+        internal PetState State { get; private set; }
+        internal PetMode Mode { get; private set; }
+        internal double Elapsed { get; private set; }
+
+        internal Behavior(int seed) { random = new Random(seed); SetMode(PetMode.Auto); }
+        private double Seconds(int min, int max) { return random.Next(min, max + 1) * 1000.0; }
+        private void Enter(PetState state) {
+            State = state; Elapsed = 0;
+            if (Mode == PetMode.Manual) duration = double.PositiveInfinity;
+            else if (Mode == PetMode.Demo) duration = state == PetState.Walk ? 3600 : 4500;
+            else {
+                switch (state) {
+                    case PetState.Walk: duration = Seconds(5, 12); break;
+                    case PetState.Seated: duration = Seconds(8, 18); break;
+                    case PetState.Loaf: duration = Seconds(12, 30); break;
+                    case PetState.Sleep: duration = Seconds(20, 60); break;
+                    case PetState.Stretch: duration = Seconds(2, 3); break;
+                    default: duration = Seconds(4, 7); break;
+                }
+            }
+        }
+        internal void SetMode(PetMode mode) { Mode = mode; Enter(PetState.Walk); }
+        internal void Select(PetState state) { Mode = PetMode.Manual; Enter(state); }
+        private PetState Next() {
+            if (Mode == PetMode.Demo)
+                return DemoOrder[(Array.IndexOf(DemoOrder, State) + 1) % DemoOrder.Length];
+            if (State == PetState.Walk) return PetState.Seated;
+            if (State == PetState.Sleep) return random.Next(100) < 60 ? PetState.Stretch : PetState.Seated;
+            if (State == PetState.Stretch || State == PetState.Belly) return PetState.Seated;
+            if (State == PetState.Loaf) return random.Next(100) < 55 ? PetState.Sleep : PetState.Seated;
+            int n = random.Next(100);
+            return n < 40 ? PetState.Walk : n < 65 ? PetState.Loaf :
+                n < 85 ? PetState.Sleep : n < 95 ? PetState.Stretch : PetState.Belly;
+        }
+        internal bool Advance(double dt, bool walkCycleBoundary) {
+            if (dt < 0 || double.IsNaN(dt) || double.IsInfinity(dt)) throw new ArgumentOutOfRangeException("dt");
+            Elapsed += dt;
+            if (Mode == PetMode.Manual || Elapsed < duration ||
+                (State == PetState.Walk && !walkCycleBoundary)) return false;
+            Enter(Next()); return true;
+        }
+        internal int RestIndex() {
+            if (State == PetState.Seated || State == PetState.Loaf) return Elapsed % 5000 >= 4800 ? 1 : 0;
+            if (State == PetState.Sleep) return (int)(Elapsed / 450) % 4;
+            return 0;
+        }
+        internal static bool SelfTest() {
+            var a = new Behavior(42);
+            var b = new Behavior(42);
+            var seen = new System.Collections.Generic.HashSet<PetState>();
+            for (int i = 0; i < 10000; i++) {
+                bool x = a.Advance(720, true), y = b.Advance(720, true);
+                if (x != y || a.State != b.State || a.Elapsed != b.Elapsed) return false;
+                seen.Add(a.State);
+                if (a.RestIndex() < 0 || a.RestIndex() > (a.State == PetState.Sleep ? 3 : 1)) return false;
+            }
+            if (seen.Count != 6) return false;
+            a.SetMode(PetMode.Demo);
+            if (a.Advance(4000, false) || !a.Advance(1, true) || a.State != PetState.Seated) return false;
+            for (int i = 1; i < DemoOrder.Length; i++) {
+                if (a.State != DemoOrder[i] || !a.Advance(4500, true)) return false;
+            }
+            if (a.State != PetState.Walk) return false;
+            a.Select(PetState.Sleep);
+            if (a.Advance(100000, true) || a.State != PetState.Sleep) return false;
+            a.Select(PetState.Seated);
+            a.Advance(4850, true);
+            if (a.RestIndex() != 1) return false;
+            a.Advance(150, true);
+            return a.RestIndex() == 0;
+        }
+    }
+
+    internal sealed class RestFrames {
+        private readonly BitmapSource[] seated, loaf, sleep, stretch, belly;
+        internal RestFrames(string path) {
+            seated = Program.LoadFrames(path, "seated-", 2);
+            loaf = Program.LoadFrames(path, "loaf-", 2);
+            sleep = Program.LoadFrames(path, "sleep-", 4);
+            stretch = Program.LoadFrames(path, "stretch-", 1);
+            belly = Program.LoadFrames(path, "belly-", 1);
+        }
+        internal BitmapSource Get(PetState state, int index) {
+            switch (state) {
+                case PetState.Seated: return seated[index];
+                case PetState.Loaf: return loaf[index];
+                case PetState.Sleep: return sleep[index];
+                case PetState.Stretch: return stretch[0];
+                case PetState.Belly: return belly[0];
+                default: throw new InvalidOperationException("Walking uses separate frames.");
+            }
+        }
+    }
+
     internal sealed class PetWindow : Window {
         private readonly BitmapSource[] frames;
+        private readonly RestFrames rest;
+        private readonly Behavior behavior = new Behavior(Environment.TickCount);
         private readonly Image sprite;
         private readonly ScaleTransform facing = new ScaleTransform(1, 1);
         private readonly DispatcherTimer timer;
@@ -116,13 +225,14 @@ namespace Boncuk {
         private readonly Drawing.Icon pawIcon;
         private readonly Forms.ContextMenuStrip menu;
         private readonly Forms.ToolStripMenuItem pauseItem;
+        private readonly Forms.ToolStripMenuItem autoItem, demoItem;
         private bool paused;
         private int direction = 1;
         private double animationMs;
         private int frameIndex;
 
-        internal PetWindow(BitmapSource[] images) {
-            frames = images;
+        internal PetWindow(BitmapSource[] images, RestFrames resting) {
+            frames = images; rest = resting;
             Title = "Boncuk Preview";
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
@@ -144,9 +254,23 @@ namespace Boncuk {
             pauseItem = new Forms.ToolStripMenuItem("Pause");
             pauseItem.Click += delegate { Dispatcher.BeginInvoke(new Action(TogglePause)); };
             menu.Items.Add(pauseItem);
+            autoItem = new Forms.ToolStripMenuItem("Autonomous") { Checked = true };
+            demoItem = new Forms.ToolStripMenuItem("Demo Mode");
+            autoItem.Click += delegate { Dispatcher.BeginInvoke(new Action(() => ChangeMode(PetMode.Auto))); };
+            demoItem.Click += delegate { Dispatcher.BeginInvoke(new Action(() => ChangeMode(PetMode.Demo))); };
+            menu.Items.Add(autoItem); menu.Items.Add(demoItem);
+            var poses = new Forms.ToolStripMenuItem("Animation");
+            foreach (PetState state in Enum.GetValues(typeof(PetState))) {
+                PetState selected = state;
+                poses.DropDownItems.Add(state.ToString(), null, delegate {
+                    Dispatcher.BeginInvoke(new Action(() => SelectPose(selected)));
+                });
+            }
+            menu.Items.Add(poses);
+            menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("Quit Boncuk", null, delegate { Dispatcher.BeginInvoke(new Action(Close)); });
             pawIcon = PawIcon.Create();
-            tray = new Forms.NotifyIcon { Icon = pawIcon, Text = "Boncuk v0.0.6",
+            tray = new Forms.NotifyIcon { Icon = pawIcon, Text = "Boncuk v0.0.8",
                 ContextMenuStrip = menu, Visible = true };
             MouseRightButtonUp += delegate { TogglePause(); };
             timer = new DispatcherTimer(DispatcherPriority.Render);
@@ -162,6 +286,23 @@ namespace Boncuk {
             clock.Restart();
         }
 
+        private void RefreshMode() {
+            autoItem.Checked = behavior.Mode == PetMode.Auto;
+            demoItem.Checked = behavior.Mode == PetMode.Demo;
+            frameIndex = 0; animationMs = 0; clock.Restart();
+            ShowPose();
+        }
+        private void ChangeMode(PetMode mode) { behavior.SetMode(mode); RefreshMode(); }
+        private void SelectPose(PetState state) { behavior.Select(state); RefreshMode(); }
+        private void ShowPose() {
+            BitmapSource next = behavior.State == PetState.Walk ? frames[frameIndex] :
+                rest.Get(behavior.State, behavior.RestIndex());
+            if (!Object.ReferenceEquals(sprite.Source, next)) sprite.Source = next;
+            // Idle work is limited to 20 Hz; walking timing is unchanged.
+            TimeSpan interval = TimeSpan.FromMilliseconds(behavior.State == PetState.Walk ? 10 : 50);
+            if (timer.Interval != interval) timer.Interval = interval;
+        }
+
         private void Tick(object sender, EventArgs e) {
             double dt = Math.Min(clock.Elapsed.TotalMilliseconds, 100);
             clock.Restart();
@@ -170,17 +311,24 @@ namespace Boncuk {
             Top = area.Bottom - Height;
             Left = Math.Max(area.Left, Math.Min(max, Left));
             if (paused) return;
-            animationMs += dt;
-            while (animationMs >= WalkCadence.Duration(frameIndex)) {
-                animationMs -= WalkCadence.Duration(frameIndex);
-                double next = Left + WalkCadence.DistancePerFrame * direction;
-                if (next >= max) { next = max; direction = -1; }
-                else if (next <= area.Left) { next = area.Left; direction = 1; }
-                Left = next;
-                facing.ScaleX = direction;
-                frameIndex = (frameIndex + 1) % frames.Length;
-                sprite.Source = frames[frameIndex];
+            bool boundary = false;
+            if (behavior.State == PetState.Walk) {
+                animationMs += dt;
+                while (animationMs >= WalkCadence.Duration(frameIndex)) {
+                    animationMs -= WalkCadence.Duration(frameIndex);
+                    double next = Left + WalkCadence.DistancePerFrame * direction;
+                    if (next >= max) { next = max; direction = -1; }
+                    else if (next <= area.Left) { next = area.Left; direction = 1; }
+                    Left = next;
+                    facing.ScaleX = direction;
+                    frameIndex = (frameIndex + 1) % frames.Length;
+                    boundary |= frameIndex == 0;
+                }
             }
+            if (behavior.Advance(dt, boundary)) {
+                animationMs = 0; frameIndex = 0;
+            }
+            ShowPose();
         }
     }
 }
