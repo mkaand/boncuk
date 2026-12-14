@@ -11,6 +11,25 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Read canonical version
+        id: version
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content VERSION -Raw).Trim()
+          if ($version -notmatch '^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z]+([.][0-9A-Za-z]+)*)?$') { throw 'Invalid version' }
+          $numeric = $version.Split('-')[0] + '.0'
+          $escaped = $version.Replace('-','--')
+          if (-not (Select-String -LiteralPath README.md -Pattern ("version-" + $escaped + "-") -SimpleMatch -Quiet)) { throw 'README version badge mismatch' }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          $code = @"
+          using System.Reflection;
+          [assembly: AssemblyVersion("$numeric")]
+          [assembly: AssemblyFileVersion("$numeric")]
+          [assembly: AssemblyInformationalVersion("$version")]
+          namespace Boncuk { internal static class VersionInfo { internal const string Label = "$version"; } }
+          "@
+          $code | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'BoncukVersion.cs') -Encoding UTF8
       - name: Compile native Windows EXE
         shell: powershell
         run: |
@@ -23,8 +42,11 @@ jobs:
           $refs = @('System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll','System.Xaml.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
           $refs += @('WindowsBase.dll','PresentationCore.dll','PresentationFramework.dll') | ForEach-Object { '/reference:' + (Join-Path $wpf $_) }
           $source = (Resolve-Path 'preview/windows/Boncuk.cs').Path
-          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") @refs $source
+          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") @refs $source (Join-Path $env:RUNNER_TEMP 'BoncukVersion.cs')
           if ($LASTEXITCODE -ne 0) { throw 'C# compilation failed' }
+          $expected = (Get-Content VERSION -Raw).Trim()
+          $product = (Get-Item (Join-Path $out 'Boncuk.exe')).VersionInfo.ProductVersion
+          if ($product -ne $expected) { throw "EXE version mismatch: $product" }
       - name: Test assets, behavior engine and regression invariants
         shell: powershell
         run: |
@@ -80,8 +102,10 @@ jobs:
           $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw 'Real Boncuk assets failed native validation' }
           Copy-Item (Join-Path $src 'asset-manifest.json') (Join-Path $PWD 'dist/asset-manifest.json')
+          Copy-Item VERSION,LICENSE (Join-Path $PWD 'dist')
+          Copy-Item (Join-Path $src 'README.md') (Join-Path $PWD 'dist/README.md')
       - uses: actions/upload-artifact@v4
         with:
-          name: Boncuk-0.0.9-Windows-preview
+          name: Boncuk-${{ steps.version.outputs.version }}-Windows-preview
           path: dist/
           if-no-files-found: error

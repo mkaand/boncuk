@@ -12,9 +12,6 @@ using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 
-[assembly: AssemblyVersion("0.0.9.0")]
-[assembly: AssemblyFileVersion("0.0.9.0")]
-
 namespace Boncuk {
     internal static class Program {
         [STAThread]
@@ -30,7 +27,7 @@ namespace Boncuk {
                     }
                     if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
                         WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
-                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest()) return 1;
+                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest()) return 1;
                     return 0;
                 }
                 Application app = new Application();
@@ -104,6 +101,20 @@ namespace Boncuk {
                         return (Drawing.Icon)borrowed.Clone();
                 } finally { DestroyIcon(handle); }
             }
+        }
+    }
+
+    internal static class Transition {
+        internal const double DurationMs = 180.0;
+        internal static double Opacity(double elapsed) {
+            double t = Math.Max(0, Math.Min(1, elapsed / DurationMs));
+            return t * t * (3 - 2 * t);
+        }
+        internal static bool SelfTest() {
+            if (Opacity(-1) != 0 || Opacity(DurationMs + 1) != 1 ||
+                Math.Abs(Opacity(DurationMs / 2) - 0.5) > 0.00001) return false;
+            for (int i = 1; i <= 180; i++) if (Opacity(i) < Opacity(i-1)) return false;
+            return true;
         }
     }
 
@@ -234,7 +245,9 @@ namespace Boncuk {
         private readonly BitmapSource[] frames;
         private readonly RestFrames rest;
         private readonly Behavior behavior = new Behavior(Environment.TickCount);
-        private readonly Image sprite;
+        private readonly Image sprite, previousSprite;
+        private PetState displayedState = PetState.Walk;
+        private double transitionMs = Transition.DurationMs;
         private readonly ScaleTransform facing = new ScaleTransform(1, 1);
         private readonly DispatcherTimer timer;
         private readonly Stopwatch clock = new Stopwatch();
@@ -266,7 +279,12 @@ namespace Boncuk {
             sprite = new Image { Source = frames[0], Stretch = Stretch.Fill,
                 RenderTransformOrigin = new Point(.5, .5), RenderTransform = facing };
             RenderOptions.SetBitmapScalingMode(sprite, BitmapScalingMode.NearestNeighbor);
-            Content = sprite;
+            previousSprite = new Image { Stretch = Stretch.Fill, RenderTransformOrigin = new Point(.5, .5),
+                RenderTransform = facing, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+            RenderOptions.SetBitmapScalingMode(previousSprite, BitmapScalingMode.NearestNeighbor);
+            var layers = new Grid();
+            layers.Children.Add(previousSprite); layers.Children.Add(sprite);
+            Content = layers;
             Rect area = SystemParameters.WorkArea;
             Left = area.Left;
             Top = area.Bottom - Height;
@@ -293,7 +311,7 @@ namespace Boncuk {
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("Quit Boncuk", null, delegate { Dispatcher.BeginInvoke(new Action(Close)); });
             pawIcon = PawIcon.Create();
-            tray = new Forms.NotifyIcon { Icon = pawIcon, Text = "Boncuk v0.0.9",
+            tray = new Forms.NotifyIcon { Icon = pawIcon, Text = "Boncuk v" + VersionInfo.Label,
                 ContextMenuStrip = menu, Visible = true };
             MouseRightButtonUp += delegate { TogglePause(); };
             MouseLeftButtonDown += OnPointerDown;
@@ -366,12 +384,27 @@ namespace Boncuk {
         }
         private void ChangeMode(PetMode mode) { behavior.SetMode(mode); RefreshMode(); }
         private void SelectPose(PetState state) { behavior.Select(state); RefreshMode(); }
+        private bool IsTransitioning { get { return transitionMs < Transition.DurationMs; } }
+        private void AdvanceTransition(double dt) {
+            transitionMs = Math.Min(Transition.DurationMs, transitionMs + dt);
+            double opacity = Transition.Opacity(transitionMs);
+            sprite.Opacity = opacity; previousSprite.Opacity = 1.0 - opacity;
+            if (!IsTransitioning) { previousSprite.Visibility = Visibility.Collapsed; previousSprite.Source = null; }
+        }
         private void ShowPose() {
             BitmapSource next = behavior.State == PetState.Walk ? frames[frameIndex] :
                 rest.Get(behavior.State, behavior.RestIndex());
+            if (displayedState != behavior.State) {
+                previousSprite.Source = sprite.Source;
+                previousSprite.Visibility = Visibility.Visible;
+                previousSprite.Opacity = 1;
+                sprite.Opacity = 0;
+                transitionMs = 0;
+                displayedState = behavior.State;
+            }
             if (!Object.ReferenceEquals(sprite.Source, next)) sprite.Source = next;
             // Idle work is limited to 20 Hz; walking timing is unchanged.
-            TimeSpan interval = TimeSpan.FromMilliseconds(behavior.State == PetState.Walk ? 10 : 50);
+            TimeSpan interval = TimeSpan.FromMilliseconds(behavior.State == PetState.Walk || IsTransitioning ? 10 : 50);
             if (timer.Interval != interval) timer.Interval = interval;
         }
 
@@ -383,6 +416,11 @@ namespace Boncuk {
             Top = area.Bottom - Height;
             Left = Math.Max(area.Left, Math.Min(max, Left));
             if (paused || hidden || pointerDown) return;
+            // Keep the pet anchored while the visual bridge plays. Do not consume
+            // behavior time or stride distance during a pose change.
+            if (IsTransitioning) {
+                AdvanceTransition(dt); ShowPose(); return;
+            }
             bool boundary = false;
             if (behavior.State == PetState.Walk) {
                 animationMs += dt;

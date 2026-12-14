@@ -1,6 +1,6 @@
 # Boncuk Windows preview
 
-Version 0.0.9 adds initial desktop interaction to the autonomous preview. The native C# / WPF GUI uses Windows .NET Framework without PowerShell at runtime. It is unsigned.
+The Windows alpha adds an anchored 180 ms pose blend to the autonomous and interaction preview. The canonical version is in [VERSION](../../VERSION). The native C# / WPF GUI uses Windows .NET Framework without PowerShell at runtime. It is unsigned.
 
 1. Extract the complete CI preview package and double-click `Boncuk.exe`. Keep the `frames/` (24 PNGs, 00–23) and `rest/` directories beside the EXE.
 2. Boncuk automatically alternates walking and rest states. The tray menu has Autonomous, Demo Mode, Animation (manual poses), Pause and Quit. Right-click the pet to toggle pause. Left-click in Autonomous mode to trigger a short seated blink reaction. Drag horizontally along the taskbar to reposition the pet. Hide/Show in the tray suspends/resumes the window and timer without advancing behavior.
@@ -10,4 +10,4 @@ Published original Boncuk assets: each PNG is 240×176. The rest directory conta
 
 `--validate` checks all required PNG files; `--self-test` additionally tests tray icon, gait constants and seeded behavior logic. CI uses synthetic fixtures for negative tests, then verifies and loads the published original assets before uploading a complete artifact.
 
-The accepted 24-frame v0.0.6 walk remains at 30 ms and 2 DIP per pose. Rest poses have blinking or subtle breathing; stretch and belly-up are static poses for now. State changes are direct cuts, not finished transition animations. Primary display only; left-facing artwork mirrored. Native GUI interactions, performance and the new asset transitions remain NOT TESTED until physical acceptance. See [Windows acceptance](../../docs/WINDOWS_ACCEPTANCE.md).
+The accepted 24-frame v0.0.6 walk remains at 30 ms and 2 DIP per pose. Rest poses have blinking or subtle breathing; stretch and belly-up are static poses for now. State changes use a short opacity blend with anchored movement; full anatomical transition animations are still pending. Primary display only; left-facing artwork mirrored. Native GUI interactions, performance and the new asset transitions remain NOT TESTED until physical acceptance. See [Windows acceptance](../../docs/WINDOWS_ACCEPTANCE.md).

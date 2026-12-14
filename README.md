@@ -1,97 +1,79 @@
-# Boncuk 🐾
+# 🐾 Boncuk
+
+[![Version](https://img.shields.io/badge/version-0.1.0--alpha.1-orange)](VERSION)
+[![Windows CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
+[![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
+[![Developed with ChatGPT](https://img.shields.io/badge/developed%20with-ChatGPT-10A37F)](https://chatgpt.com/)
+[![Fork](https://img.shields.io/badge/fork-DeskLoaf-lightgrey)](https://github.com/freakme83/deskloaf)
 
 **A little purr in every pixel.**
 
-Boncuk is an early-stage open-source desktop companion project inspired by a real cat and forked from [DeskLoaf](https://github.com/freakme83/deskloaf). The goal is an animated, customizable pixel-art pet that runs locally, with planned Windows and Linux support alongside the inherited macOS implementation.
+Boncuk is a free, locally running desktop pet inspired by my real cat. This is a public fork of [DeskLoaf](https://github.com/freakme83/deskloaf), developed by **ChatGPT** under the direction of [mkaand](https://github.com/mkaand), with original Boncuk artwork and a Windows-native runtime.
 
-**Development status:** Foundation. Boncuk-specific artwork, platform ports and release packages are not available yet. See the [Boncuk development plan](docs/BONCUK_PLAN.md).
+![Boncuk walking above the Windows taskbar](docs/images/boncuk-desktop-preview.jpg)
 
-Thanks to the original DeskLoaf author and contributors. The original code remains under the [MIT license](LICENSE). The inherited [Yoko demo assets](LICENSE-ASSETS.md) have separate terms and are not part of a planned Boncuk distribution.
+*Boncuk on the owner's Windows desktop, captured during preview development.*
 
-For now, the following upstream documentation describes DeskLoaf's existing functionality, not a tested Boncuk release.
+## Meet Boncuk
 
----
+<p align="center">
+  <img src="preview/windows/frames/00.png" alt="Walking" width="150">
+  <img src="preview/windows/rest/seated-00.png" alt="Seated" width="150">
+  <img src="preview/windows/rest/loaf-00.png" alt="Loaf" width="150">
+  <img src="preview/windows/rest/sleep-00.png" alt="Sleeping" width="150">
+</p>
+<p align="center">
+  <img src="preview/windows/rest/stretch-00.png" alt="Stretch pose" width="150">
+  <img src="preview/windows/rest/belly-00.png" alt="Belly-up pose" width="150">
+</p>
 
-## Upstream: DeskLoaf
+The original golden, stripe-free Boncuk character includes a 24-frame walk, seated blinking, loaf, subtle sleep breathing, and stretch and belly-up poses. All 34 PNGs are tracked with a verified [asset manifest](preview/windows/asset-manifest.json).
 
-DeskLoaf is a native macOS desktop pet and a toolkit for making your own. Try Yoko, the included demo cat, or use the production skill to build a separate character.
+## Download and run
 
-DeskLoaf was originally developed and tested for macOS. A community adaptation using C# and WPF has been reported to work on Windows 10 and 11. Character production methodology is platform-independent, but that Windows adaptation is experimental and is not an officially maintained runtime. See the [Windows packaging experience](docs/WINDOWS_PACKAGING.md) for its reported approach and limitations.
+1. Open [Windows CI builds](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml).
+2. Select a successful main-branch run and download its Windows preview artifact (GitHub sign-in may be required).
+3. Extract the entire ZIP and double-click `Boncuk.exe`. Keep the asset folders beside it.
 
-![Yoko the demo cat walking](characters/yoko/previews/yoko_walk.gif)
+No PowerShell execution-policy changes, AI subscription, API keys or network connection are required at runtime. The EXE is unsigned. This is an **alpha**, not a stable release.
 
-![Yoko and Molly sit above the Dock on a macOS desktop](docs/deskloaf-desktop.png)
+## What Boncuk does
 
-*Yoko (left) is included. Molly (right) is a custom character shown as an example.*
+- Walks along the primary display's taskbar, turning at the edges.
+- Automatically alternates walking and rest, or shows all six states in Demo Mode.
+- Blinks in response to a left click in Autonomous mode; can be dragged horizontally.
+- Supports pause/resume, hide/show and quit via a custom paw-shaped tray icon.
+- Uses a short anchored visual blend between poses (not yet anatomical transition animation).
 
-## Try Yoko
-Requires macOS 13 or newer, Xcode Command Line Tools, and Python 3.10 or newer. On a Mac with those prerequisites, open Terminal in this folder:
+| Platform | Status |
+| --- | --- |
+| Windows | Alpha; walking accepted on a real Windows 11 desktop |
+| Linux | Planned; X11 and Wayland feasibility to be evaluated separately |
+| macOS | Inherited DeskLoaf implementation; Boncuk adaptation pending |
 
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r tools/requirements.txt
-DESKLOAF_PYTHON="$PWD/.venv/bin/python" bash app/build.sh
-open app/.build/DeskLoaf.app
-```
+New alpha interactions and transitions still require physical acceptance. See [Windows documentation](preview/windows/README.md) and the [acceptance history](docs/WINDOWS_ACCEPTANCE.md).
 
-Use **Demo Mode** in the menu bar to preview the included animations. This is a source build for the current Mac architecture, signed locally, not a notarized downloadable app. See [app controls and build details](app/README.md).
+## Roadmap
 
-### Animations tested with Yoko
+- 0.1.x: complete movement and transition animations, interaction polish, batch Windows acceptance.
+- 0.2.x: settings, activity and size, DPI and multiple displays.
+- 0.3.x: performance, portable packaging and distribution.
+- 0.4.x / 0.5.x: Linux / macOS adaptation.
+- 1.0.0: stable multiplatform milestone, subject to platform acceptance.
 
-| Set | What's in the demo | For your own pet |
-| --- | --- | --- |
-| Core | Seated idle, walking left, walking right | Required |
-| Sitting and walking transitions | Stand up before walking and sit down afterward, facing either direction | Optional |
-| Resting poses and transitions | Loaf (paws tucked under), curled-up sleep, and transitions between sitting, loafing, and sleeping | Optional |
-| Expressive movements | Stretch and yawn | Optional |
+See the [development plan](docs/BONCUK_PLAN.md) and [changelog](CHANGELOG.md).
 
-Try these in **Demo Mode**, or use the **Animation** menu to pick a pose or movement. When making your own pet, start with the three core clips and choose extras that suit how your animal actually moves. You can skip the transitions.
+## Versioning
 
-## Make your own pet
-Start with [the production skill](SKILL.md). Use your own photos privately, or start from a written description. The minimum is seated idle and walking left/right. Stand-up and sit-down transitions are optional. Animation generation is a separate preparation step; the macOS app does not include an image generator or need an LLM to run. See the [repository map](REPO_MAP.md) for maintenance and production routes.
+[VERSION](VERSION) is the canonical Semantic Versioning source for the Windows assembly, tray label and CI artifact name. Alpha builds use prerelease identifiers; stable releases require explicit acceptance. GitHub tags and downloadable releases are separate from CI artifacts.
 
-### Which setup should I use?
+## Credits and license
 
-- **To build the app:** Run the build commands on a Mac. Use a Work or Codex session with Mac terminal access, or run Claude Code locally on your Mac. If you use Cowork or a cloud session, access to a Mac folder alone is not enough: check that it can run commands on your Mac. A Linux-only session cannot build the app. See the prerequisites under [Try Yoko](#try-yoko).
-- **To design the character:** A regular chat can help with ideas and prompts. For artwork, use an agent with an image-generation tool or [generate the PNGs separately](SKILL.md#bring-your-own-artwork) and bring them back to the agent. Claude can review images, but don't assume it has a sprite-generation tool connected.
-- **Which model?** Start with an economical coding model for setup, processing, and packaging. Move to a stronger model if it gets stuck. For artwork, access to a suitable image-generation tool matters more than the coding model.
+**Original project:** [DeskLoaf](https://github.com/freakme83/deskloaf), by [freakme83](https://github.com/freakme83). Thank you for the original idea, macOS runtime and character-production toolkit. The upstream [production skill](SKILL.md) remains available.
 
-### Starter prompt for an AI agent
+**Boncuk fork:** directed by [mkaand](https://github.com/mkaand); software development and character artwork produced with ChatGPT. Physical testing and character feedback by the owner.
 
-**Quick start**
+The [MIT license](LICENSE) covers source code, with upstream copyright notices preserved. The inherited [Yoko artwork terms](LICENSE-ASSETS.md) are separate; Yoko artwork is not shipped in Boncuk Windows packages. Original Boncuk pixel art is publicly viewable by owner authorization; a separate standalone artwork reuse license has not yet been chosen. Real reference photographs and videos remain private.
 
-```text
-Help me turn my pet into a macOS desktop companion using https://github.com/freakme83/deskloaf. Read SKILL.md and guide me through the process.
-```
-
-**Detailed starter prompt**
-
-```text
-Help me make a custom macOS desktop pet with DeskLoaf:
-https://github.com/freakme83/deskloaf
-
-Read SKILL.md and follow Route A. Start by asking for reference photos or a written description. Keep private photos, videos, and other inputs in a folder outside this repo. Ask before sharing them with any cloud service. Start with seated idle and walking in both directions; ask once whether I want optional stand-up and sit-down transitions. Show me the character design and a GIF for each animation, and wait for my approval at each stage. Before building, check that commands run on macOS and that python3 --version is 3.10 or newer. Ask before installing software or developer tools. Build a separate app without replacing an existing one. If you lack image generation or Mac access, tell me what you can complete and what you cannot.
-```
-
-## ☕ [Buy me a coffee](https://buymeacoffee.com/dizgioyunu)
-
-If DeskLoaf made your desktop a little cozier, you can buy me a coffee to help cover the costs of building and maintaining it. DeskLoaf is free to use, and support is always optional.
-
-## Feedback and contact
-
-Questions, feedback, or bug reports? Email [dizgi.oyunu@gmail.com](mailto:dizgi.oyunu@gmail.com).
-
-## Acknowledgments
-
-Special thanks to:
-
-- **Onur Öztürk and his cat Alex** — for pioneering the Windows adaptation of DeskLoaf, testing the workflow on a different platform, and sharing practical insights that helped improve the project.
-
-<img src="docs/alex-pixel-art.jpg" alt="Pixel art of Alex the cat" width="128">
-
-## Privacy and terms
-Do not submit personal reference photos or videos to this repository. Keep reference files outside the repo checkout. If you share a reference with a cloud AI or image-generation tool, that service processes it. Check what the service uploads and retains before sharing. DeskLoaf is provided as-is; back up custom character inputs before rebuilding.
-
-**AI results and local access.** The DeskLoaf app runs locally without AI. If you use an AI tool to create a character, results depend on the tool, your inputs, and how you review the output. A close likeness or a usable animation isn't guaranteed. Review an agent's commands and permissions before letting it make changes on your Mac.
-
-[MIT applies to the source code](LICENSE). [Yoko's visual assets are a separate free demo](LICENSE-ASSETS.md), not MIT-licensed artwork.
+Feedback and contributions are welcome through GitHub pull requests.
