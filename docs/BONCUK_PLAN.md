@@ -1,6 +1,6 @@
 # Boncuk development plan
 
-**Status:** Foundation in progress; owner approved the slimmer, longer, stripe-free character direction. Windows walking v0.0.6 is owner-accepted; autonomous preview v0.0.8 is CI-verified.
+**Status:** Foundation in progress; owner approved the slimmer, longer, stripe-free character direction. Windows walking v0.0.6 is owner-accepted; v0.0.9 interaction and public assets are CI-verified; alpha candidate uses canonical versioning and a visual transition bridge.
 
 ## Product intent
 
@@ -11,7 +11,7 @@ An offline desktop companion inspired by Boncuk, with a reusable character pipel
 | Milestone | Scope | State |
 | --- | --- | --- |
 | Foundation | Branding, attribution, asset policy, baseline verification | In progress |
-| Character | Private intake, approved identity brief, master art and individual animation reviews | Pending |
+| Character | Private intake, approved identity brief, master art and batch animation reviews | Pending |
 | Windows | Native desktop overlay, shared runtime loader, playback, tray, settings and display/DPI tests | Proposed |
 | Linux | Evaluate X11 and Wayland separately; desktop overlay, playback, tray and packaging | Proposed |
 | macOS | Preserve upstream compatibility; test a separately branded Boncuk bundle | Proposed |
@@ -38,7 +38,7 @@ Maintain upstream tests and existing character contracts. Add platform-neutral v
 
 ## Next work
 
-1. Verify the inherited build and test inventory; establish a baseline without installing anything on owner devices.
-2. Collect private character references and confirm identity.
-3. Evaluate Windows and Linux overlay options and packaging constraints.
-4. Prioritize a walking-only private Windows preview; complete seated idle and both walking directions before claiming a compatible shared runtime or public release.
+1. Complete anatomical transition clips, stretch and roll motion; preserve accepted walk.
+2. Batch Windows alpha acceptance, then settings, DPI and multi-monitor work.
+3. Measure performance and improve portable distribution; evaluate Linux and macOS ports.
+4. Keep code MIT, preserve upstream credits, and decide separate Boncuk artwork reuse terms before stable release.

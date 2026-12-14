@@ -31,3 +31,7 @@ Adds independent rest assets (seated and loaf blinks, four-frame subtle sleep br
 ## v0.0.9 candidate
 
 Owner authorized original pixel animation publication. Imported 34 exact v0.0.8 PNGs, including all 24 unchanged accepted v0.0.6 walking frames; Git blob identities verified. No real photos, videos, prompts or Yoko assets imported. Adds seated blink reaction on click in auto mode, taskbar-constrained drag and tray hide/show. Behavioral interaction self-test and real asset loader validation added; desktop input and visual acceptance pending. Smooth transition art and full stretch/roll remain pending.
+
+## 0.1.0-alpha.1 candidate
+
+Adds an anchored 180 ms opacity blend between states. The blend is not a physical pose interpolation; transition time does not consume stride or state duration. Pause and hidden states suspend transition progression. Accepted 24 walking frames and 30 ms / 2 DIP cadence unchanged. Physical interaction, appearance and transition tests remain NOT TESTED.
