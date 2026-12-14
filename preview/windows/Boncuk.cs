@@ -12,8 +12,8 @@ using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 
-[assembly: AssemblyVersion("0.0.3.0")]
-[assembly: AssemblyFileVersion("0.0.3.0")]
+[assembly: AssemblyVersion("0.0.4.0")]
+[assembly: AssemblyFileVersion("0.0.4.0")]
 
 namespace Boncuk {
     internal static class Program {
@@ -27,8 +27,8 @@ namespace Boncuk {
                     using (var icon = PawIcon.Create()) {
                         if (icon.Width != 32 || icon.Height != 32) return 1;
                     }
-                    if (WalkCadence.Duration(0) != 100 || WalkCadence.Duration(5) != 80 ||
-                        WalkCadence.CycleMs != 955) return 1;
+                    if (WalkCadence.FrameCount != 12 || WalkCadence.Duration(0) != 80 ||
+                        WalkCadence.Duration(11) != 80 || WalkCadence.CycleMs != 960) return 1;
                     return 0;
                 }
                 Application app = new Application();
@@ -41,7 +41,7 @@ namespace Boncuk {
         }
 
         private static BitmapSource[] LoadFrames(string path) {
-            var frames = new BitmapSource[6];
+            var frames = new BitmapSource[WalkCadence.FrameCount];
             for (int i = 0; i < frames.Length; i++) {
                 string file = Path.Combine(path, i.ToString("D2") + ".png");
                 using (var stream = File.OpenRead(file)) {
@@ -57,11 +57,12 @@ namespace Boncuk {
         }
     }
 
-    // Calibrated against the first private six-frame preview. These timings
-    // reduce apparent planted-paw sliding; they cannot repair the artwork itself.
+    // Experimental twelve-frame gait, registered to a shared ground anchor.
+    // Approximate speed based on observed contact shifts; visual acceptance pending.
     internal static class WalkCadence {
-        private static readonly int[] Durations = {100, 260, 175, 260, 80, 80};
-        internal const double Speed = 60.0; // device-independent pixels/second
+        private static readonly int[] Durations = {80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80};
+        internal static int FrameCount { get { return Durations.Length; } }
+        internal const double Speed = 50.0; // device-independent pixels/second
         internal static int Duration(int index) { return Durations[index]; }
         internal static int CycleMs { get { return Durations.Sum(); } }
     }
@@ -143,11 +144,11 @@ namespace Boncuk {
             menu.Items.Add(pauseItem);
             menu.Items.Add("Quit Boncuk", null, delegate { Dispatcher.BeginInvoke(new Action(Close)); });
             pawIcon = PawIcon.Create();
-            tray = new Forms.NotifyIcon { Icon = pawIcon, Text = "Boncuk v0.0.3",
+            tray = new Forms.NotifyIcon { Icon = pawIcon, Text = "Boncuk v0.0.4",
                 ContextMenuStrip = menu, Visible = true };
             MouseRightButtonUp += delegate { TogglePause(); };
             timer = new DispatcherTimer(DispatcherPriority.Render);
-            timer.Interval = TimeSpan.FromMilliseconds(40);
+            timer.Interval = TimeSpan.FromMilliseconds(20);
             timer.Tick += Tick;
             Loaded += delegate { clock.Restart(); timer.Start(); };
             Closed += delegate { timer.Stop(); tray.Visible = false; tray.Dispose(); menu.Dispose(); pawIcon.Dispose(); };

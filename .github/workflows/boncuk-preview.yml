@@ -32,7 +32,7 @@ jobs:
           Add-Type -AssemblyName System.Drawing
           $dir = Join-Path $PWD 'dist/frames'
           New-Item -ItemType Directory -Path $dir -Force | Out-Null
-          0..5 | ForEach-Object {
+          0..11 | ForEach-Object {
             $bitmap = New-Object System.Drawing.Bitmap(240,176)
             try {
               $bitmap.SetPixel(20,20,[System.Drawing.Color]::Orange)
@@ -44,11 +44,11 @@ jobs:
           if ($p.ExitCode -ne 0) { throw 'Valid fixture rejected' }
           $p = Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw 'Paw icon or cadence self-test failed' }
-          Remove-Item (Join-Path $dir '05.png')
+          Remove-Item (Join-Path $dir '11.png')
           $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
           if ($p.ExitCode -ne 1) { throw 'Missing frame was not rejected' }
           $bitmap = New-Object System.Drawing.Bitmap(10,10)
-          try { $bitmap.Save((Join-Path $dir '05.png'),[System.Drawing.Imaging.ImageFormat]::Png) } finally { $bitmap.Dispose() }
+          try { $bitmap.Save((Join-Path $dir '11.png'),[System.Drawing.Imaging.ImageFormat]::Png) } finally { $bitmap.Dispose() }
           $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
           if ($p.ExitCode -ne 1) { throw 'Invalid dimensions were not rejected' }
           Remove-Item $dir -Recurse -Force
