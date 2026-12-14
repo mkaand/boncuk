@@ -12,8 +12,8 @@ using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 
-[assembly: AssemblyVersion("0.0.4.0")]
-[assembly: AssemblyFileVersion("0.0.4.0")]
+[assembly: AssemblyVersion("0.0.5.0")]
+[assembly: AssemblyFileVersion("0.0.5.0")]
 
 namespace Boncuk {
     internal static class Program {
@@ -27,8 +27,9 @@ namespace Boncuk {
                     using (var icon = PawIcon.Create()) {
                         if (icon.Width != 32 || icon.Height != 32) return 1;
                     }
-                    if (WalkCadence.FrameCount != 12 || WalkCadence.Duration(0) != 80 ||
-                        WalkCadence.Duration(11) != 80 || WalkCadence.CycleMs != 960) return 1;
+                    if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 40 ||
+                        WalkCadence.Duration(23) != 40 || WalkCadence.CycleMs != 960 ||
+                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001) return 1;
                     return 0;
                 }
                 Application app = new Application();
@@ -57,14 +58,15 @@ namespace Boncuk {
         }
     }
 
-    // Experimental twelve-frame gait, registered to a shared ground anchor.
-    // Approximate speed based on observed contact shifts; visual acceptance pending.
+    // The registered gait and movement share one phase clock. Each
+    // raster pose advances exactly 2 DIP at 0.75 display/source scale.
     internal static class WalkCadence {
-        private static readonly int[] Durations = {80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80};
-        internal static int FrameCount { get { return Durations.Length; } }
-        internal const double Speed = 50.0; // device-independent pixels/second
-        internal static int Duration(int index) { return Durations[index]; }
-        internal static int CycleMs { get { return Durations.Sum(); } }
+        internal const int FrameCount = 24;
+        internal const int FrameMs = 40;
+        internal const double Speed = 50.0;
+        internal const double DistancePerFrame = Speed * FrameMs / 1000.0;
+        internal static int Duration(int index) { return FrameMs; }
+        internal static int CycleMs { get { return FrameCount * FrameMs; } }
     }
 
     internal static class PawIcon {
@@ -144,7 +146,7 @@ namespace Boncuk {
             menu.Items.Add(pauseItem);
             menu.Items.Add("Quit Boncuk", null, delegate { Dispatcher.BeginInvoke(new Action(Close)); });
             pawIcon = PawIcon.Create();
-            tray = new Forms.NotifyIcon { Icon = pawIcon, Text = "Boncuk v0.0.4",
+            tray = new Forms.NotifyIcon { Icon = pawIcon, Text = "Boncuk v0.0.5",
                 ContextMenuStrip = menu, Visible = true };
             MouseRightButtonUp += delegate { TogglePause(); };
             timer = new DispatcherTimer(DispatcherPriority.Render);
@@ -168,14 +170,14 @@ namespace Boncuk {
             Top = area.Bottom - Height;
             Left = Math.Max(area.Left, Math.Min(max, Left));
             if (paused) return;
-            double next = Left + WalkCadence.Speed * dt / 1000 * direction;
-            if (next >= max) { next = max; direction = -1; }
-            else if (next <= area.Left) { next = area.Left; direction = 1; }
-            Left = next;
-            facing.ScaleX = direction;
             animationMs += dt;
             while (animationMs >= WalkCadence.Duration(frameIndex)) {
                 animationMs -= WalkCadence.Duration(frameIndex);
+                double next = Left + WalkCadence.DistancePerFrame * direction;
+                if (next >= max) { next = max; direction = -1; }
+                else if (next <= area.Left) { next = area.Left; direction = 1; }
+                Left = next;
+                facing.ScaleX = direction;
                 frameIndex = (frameIndex + 1) % frames.Length;
                 sprite.Source = frames[frameIndex];
             }
