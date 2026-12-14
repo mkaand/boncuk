@@ -11,17 +11,25 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Parse and test WPF frame loader with synthetic fixtures
+      - name: Compile native Windows EXE
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          $script = Join-Path $PWD 'preview/windows/Boncuk.ps1'
-          $tokens = $null
-          $errors = $null
-          $null = [System.Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$errors)
-          if ($errors.Count) { throw ($errors | Out-String) }
+          $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
+          $wpf = Join-Path $framework 'WPF'
+          $csc = Join-Path $framework 'csc.exe'
+          $out = Join-Path $PWD 'dist'
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          $refs = @('System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll','System.Xaml.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
+          $refs += @('WindowsBase.dll','PresentationCore.dll','PresentationFramework.dll') | ForEach-Object { '/reference:' + (Join-Path $wpf $_) }
+          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") @refs 'preview/windows/Boncuk.cs'
+          if ($LASTEXITCODE -ne 0) { throw 'C# compilation failed' }
+      - name: Test PNG loader and invalid dimensions
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
           Add-Type -AssemblyName System.Drawing
-          $dir = Join-Path $PWD 'preview/windows/frames'
+          $dir = Join-Path $PWD 'dist/frames'
           New-Item -ItemType Directory -Path $dir -Force | Out-Null
           0..5 | ForEach-Object {
             $bitmap = New-Object System.Drawing.Bitmap(240,176)
@@ -30,5 +38,19 @@ jobs:
               $bitmap.Save((Join-Path $dir ('{0:D2}.png' -f $_)),[System.Drawing.Imaging.ImageFormat]::Png)
             } finally { $bitmap.Dispose() }
           }
-          powershell.exe -NoProfile -STA -File $script -ValidateOnly
-          if ($LASTEXITCODE -ne 0) { throw 'WPF smoke test failed' }
+          $exe = Join-Path $PWD 'dist/Boncuk.exe'
+          $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw 'Valid fixture rejected' }
+          Remove-Item (Join-Path $dir '05.png')
+          $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
+          if ($p.ExitCode -ne 1) { throw 'Missing frame was not rejected' }
+          $bitmap = New-Object System.Drawing.Bitmap(10,10)
+          try { $bitmap.Save((Join-Path $dir '05.png'),[System.Drawing.Imaging.ImageFormat]::Png) } finally { $bitmap.Dispose() }
+          $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
+          if ($p.ExitCode -ne 1) { throw 'Invalid dimensions were not rejected' }
+          Remove-Item $dir -Recurse -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Boncuk-Windows-preview-exe
+          path: dist/Boncuk.exe
+          if-no-files-found: error
