@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.2
+
+- Added Settings with persistent size (75–150%), activity, appearance, always-on-top and click reaction preferences.
+- Scale walking distance with displayed size while preserving the accepted animation frames and cadence. Activity affects future state durations, not gait cadence.
+- Embed the original paw icon in the Windows executable. Add preference parsing and storage regression tests.
+- System appearance is sampled when the settings dialog opens; native controls retain system chrome. Physical acceptance remains pending.
+
 ## 0.1.0-alpha.1
 
 - Canonical SemVer source; CI generates Windows version metadata and versioned artifacts.
