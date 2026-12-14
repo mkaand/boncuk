@@ -1,0 +1,9 @@
+# Windows acceptance record
+
+## OP-001: v0.0.2 (2026-12-14)
+
+Owner-reported acceptance: PASS (6/6). EXE startup, walking above taskbar, transparent background, edge turn, tray pause/resume, tray quit all passed. Owner reported unnatural paw motion and requested a paw-shaped tray icon. Performance, multi-monitor, DPI and other platforms remain NOT TESTED.
+
+## v0.0.3 candidate
+
+Paw icon generated locally using GDI+, amber fill with dark outline; no external image dependencies. Walking cadence changed from 160 ms per frame at 65 DIP/s to frame-specific timings (100, 260, 175, 260, 80, 80 ms) at 60 DIP/s. The existing six-frame private walking artwork is retained for comparison. Approximate contact overlap on that artwork informed the calibration; this is not proof of natural gait. Revised anatomy/footfall artwork and seated idle remain pending. Native desktop acceptance is required.
