@@ -1,4 +1,19 @@
-# DeskLoaf
+# Boncuk 🐾
+
+**A little purr in every pixel.**
+
+Boncuk is an early-stage open-source desktop companion project inspired by a real cat and forked from [DeskLoaf](https://github.com/freakme83/deskloaf). The goal is an animated, customizable pixel-art pet that runs locally, with planned Windows and Linux support alongside the inherited macOS implementation.
+
+**Development status:** Foundation. Boncuk-specific artwork, platform ports and release packages are not available yet. See the [Boncuk development plan](docs/BONCUK_PLAN.md).
+
+Thanks to the original DeskLoaf author and contributors. The original code remains under the [MIT license](LICENSE). The inherited [Yoko demo assets](LICENSE-ASSETS.md) have separate terms and are not part of a planned Boncuk distribution.
+
+For now, the following upstream documentation describes DeskLoaf's existing functionality, not a tested Boncuk release.
+
+---
+
+## Upstream: DeskLoaf
+
 DeskLoaf is a native macOS desktop pet and a toolkit for making your own. Try Yoko, the included demo cat, or use the production skill to build a separate character.
 
 DeskLoaf was originally developed and tested for macOS. A community adaptation using C# and WPF has been reported to work on Windows 10 and 11. Character production methodology is platform-independent, but that Windows adaptation is experimental and is not an officially maintained runtime. See the [Windows packaging experience](docs/WINDOWS_PACKAGING.md) for its reported approach and limitations.
