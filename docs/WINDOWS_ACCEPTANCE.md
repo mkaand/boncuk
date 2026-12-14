@@ -7,3 +7,7 @@ Owner-reported acceptance: PASS (6/6). EXE startup, walking above taskbar, trans
 ## v0.0.3 candidate
 
 Paw icon generated locally using GDI+, amber fill with dark outline; no external image dependencies. Walking cadence changed from 160 ms per frame at 65 DIP/s to frame-specific timings (100, 260, 175, 260, 80, 80 ms) at 60 DIP/s. The existing six-frame private walking artwork is retained for comparison. Approximate contact overlap on that artwork informed the calibration; this is not proof of natural gait. Revised anatomy/footfall artwork and seated idle remain pending. Native desktop acceptance is required.
+
+## OP-002: v0.0.3
+
+Owner accepted paw icon; natural gait remains FAIL. Private video was not published. v0.0.4 candidate uses twelve new private frames with fixed scale and ground registration, 80 ms cadence, 50 DIP/s displacement and 20 ms movement updates. These are experimental settings, not a verified biomechanical gait. Desktop acceptance pending. Original artwork and prior package remain available for A/B comparison.
