@@ -11,3 +11,7 @@ Paw icon generated locally using GDI+, amber fill with dark outline; no external
 ## OP-002: v0.0.3
 
 Owner accepted paw icon; natural gait remains FAIL. Private video was not published. v0.0.4 candidate uses twelve new private frames with fixed scale and ground registration, 80 ms cadence, 50 DIP/s displacement and 20 ms movement updates. These are experimental settings, not a verified biomechanical gait. Desktop acceptance pending. Original artwork and prior package remain available for A/B comparison.
+
+## OP-003: v0.0.4
+
+Owner reports gait still unnatural. Private video reviewed; no footage committed. The twelve independently generated poses do not provide continuous footfall trajectories. v0.0.5 candidate instead reuses a single character texture and deterministic four-limb trajectories, 24 frames at 40 ms. The desktop translation advances 2 DIP with each pose, 50 DIP/s at nominal cadence. Local isolated paw raster check: worst adjacent stance residual 0.667 source pixels (0.5 DIP at 0.75 scale); does not measure composited, occluded paws or real display motion. Limb articulation is an experimental texture warp, not a biomechanical model. Edge reversal and physical visual acceptance remain pending. Paw icon retained; no private assets published.
