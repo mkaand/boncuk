@@ -15,20 +15,23 @@ namespace Boncuk {
         [STAThread]
         private static int Main(string[] args) {
             try {
+                if (args.Contains("--self-test")) return ActivityCycle.SelfTest() ? 0 : 1;
                 string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "frames");
-                BitmapSource[] frames = LoadFrames(path);
+                BitmapSource[] frames = LoadFrames(path, 6);
+                string idlePath = Path.Combine(path, "idle");
+                BitmapSource[] idle = Directory.Exists(idlePath) ? LoadFrames(idlePath, 3) : null;
                 if (args.Contains("--validate")) return 0;
                 Application app = new Application();
                 app.ShutdownMode = ShutdownMode.OnMainWindowClose;
-                return app.Run(new PetWindow(frames));
+                return app.Run(new PetWindow(frames, idle));
             } catch (Exception ex) {
                 if (!args.Contains("--validate")) MessageBox.Show(ex.Message, "Boncuk", MessageBoxButton.OK, MessageBoxImage.Error);
                 return 1;
             }
         }
 
-        private static BitmapSource[] LoadFrames(string path) {
-            var frames = new BitmapSource[6];
+        private static BitmapSource[] LoadFrames(string path, int count) {
+            var frames = new BitmapSource[count];
             for (int i = 0; i < frames.Length; i++) {
                 string file = Path.Combine(path, i.ToString("D2") + ".png");
                 using (var stream = File.OpenRead(file)) {
@@ -44,8 +47,48 @@ namespace Boncuk {
         }
     }
 
+    // Clock-independent activity logic; elapsed time is supplied by the window.
+    internal sealed class ActivityCycle {
+        private readonly Random random;
+        private double remaining;
+        internal bool Resting { get; private set; }
+        internal ActivityCycle(Random random) {
+            this.random = random;
+            remaining = WalkDuration();
+        }
+        private int WalkDuration() { return random.Next(6000, 12001); }
+        private int RestDuration() { return random.Next(12000, 30001); }
+        internal bool Advance(double elapsed, bool enabled, bool paused) {
+            if (paused) return false;
+            if (!enabled) {
+                if (!Resting) return false;
+                Resting = false; remaining = WalkDuration(); return true;
+            }
+            remaining -= elapsed;
+            if (remaining > 0) return false;
+            Resting = !Resting;
+            remaining = Resting ? RestDuration() : WalkDuration();
+            return true;
+        }
+        internal static bool SelfTest() {
+            var cycle = new ActivityCycle(new Random(42));
+            if (cycle.Advance(12001, true, true) || cycle.Resting) return false;
+            if (!cycle.Advance(12001, true, false) || !cycle.Resting) return false;
+            if (cycle.Advance(1000, true, false) || !cycle.Resting) return false;
+            if (!cycle.Advance(30001, true, false) || cycle.Resting) return false;
+            if (!cycle.Advance(12001, true, false) || !cycle.Resting) return false;
+            if (!cycle.Advance(0, false, false) || cycle.Resting) return false;
+            return !cycle.Advance(100000, false, false) && !cycle.Resting;
+        }
+    }
+
     internal sealed class PetWindow : Window {
         private readonly BitmapSource[] frames;
+        private readonly BitmapSource[] idle;
+        private readonly ActivityCycle cycle = new ActivityCycle(new Random());
+        private bool autonomous;
+        private double blinkMs;
+        private readonly Random blinkRandom = new Random();
         private readonly Image sprite;
         private readonly ScaleTransform facing = new ScaleTransform(1, 1);
         private readonly DispatcherTimer timer;
@@ -58,8 +101,10 @@ namespace Boncuk {
         private double animationMs;
         private int frameIndex;
 
-        internal PetWindow(BitmapSource[] images) {
+        internal PetWindow(BitmapSource[] images, BitmapSource[] idleImages) {
             frames = images;
+            idle = idleImages;
+            autonomous = idle != null;
             Title = "Boncuk Preview";
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
@@ -81,6 +126,9 @@ namespace Boncuk {
             pauseItem = new Forms.ToolStripMenuItem("Pause");
             pauseItem.Click += delegate { Dispatcher.BeginInvoke(new Action(TogglePause)); };
             menu.Items.Add(pauseItem);
+            var autoItem = new Forms.ToolStripMenuItem("Autonomous mode") { Checked = autonomous, Enabled = idle != null, CheckOnClick = true };
+            autoItem.Click += delegate { Dispatcher.BeginInvoke(new Action(delegate { autonomous = autoItem.Checked; })); };
+            menu.Items.Add(autoItem);
             menu.Items.Add("Quit Boncuk", null, delegate { Dispatcher.BeginInvoke(new Action(Close)); });
             tray = new Forms.NotifyIcon { Icon = Drawing.SystemIcons.Application, Text = "Boncuk Preview",
                 ContextMenuStrip = menu, Visible = true };
@@ -106,6 +154,20 @@ namespace Boncuk {
             Top = area.Bottom - Height;
             Left = Math.Max(area.Left, Math.Min(max, Left));
             if (paused) return;
+            if (cycle.Advance(dt, autonomous, false)) {
+                frameIndex = 0; animationMs = 0; blinkMs = blinkRandom.Next(4000, 9001);
+                sprite.Source = cycle.Resting ? idle[0] : frames[0];
+                facing.ScaleX = cycle.Resting ? 1 : direction;
+            }
+            if (cycle.Resting) {
+                blinkMs -= dt;
+                if (blinkMs > 0) sprite.Source = idle[0];
+                else if (blinkMs > -120) sprite.Source = idle[1];
+                else if (blinkMs > -240) sprite.Source = idle[2];
+                else if (blinkMs > -360) sprite.Source = idle[1];
+                else { sprite.Source = idle[0]; blinkMs = blinkRandom.Next(4000, 9001); }
+                return;
+            }
             double next = Left + 65 * dt / 1000 * direction;
             if (next >= max) { next = max; direction = -1; }
             else if (next <= area.Left) { next = area.Left; direction = 1; }
