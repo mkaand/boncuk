@@ -1,0 +1,3 @@
+# Boncuk Windows preview
+
+Experimental walking-only prototype. Requires Windows PowerShell 5.1 and WPF. Put six original or authorized 240x176 transparent PNGs named `00.png` through `05.png` in `frames/` beside `Boncuk.ps1`. Private preview artwork is delivered separately and is not committed here. Run `powershell.exe -NoProfile -STA -File .\Boncuk.ps1`; use `-ValidateOnly` for a WPF bitmap loading smoke test. Do not change managed execution policies to run it. Right-click the cat to quit, or use the tray menu to pause/resume/quit. Primary monitor only; left walking is mirrored. This is not the full DeskLoaf runtime contract, a signed app, or a verified Windows release. No upstream Yoko art is included in the private package.
