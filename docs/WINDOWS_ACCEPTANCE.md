@@ -51,3 +51,7 @@ Persisted display selection with cached system-DPI work area and primary fallbac
 ## 0.1.0-alpha.5 candidate
 
 Explicit opt-in per-user startup and About dialog. Isolated registry tests verify quoted paths, rejection of relative/invalid paths and preservation of unrelated values. Real sign-in and startup management behavior NOT TESTED; no actual Run key is changed by CI. All prior animation and physical acceptance limitations remain.
+
+## 0.1.0-alpha.6 candidate
+
+Two generated 12-frame clips: stretch (150 ms per frame, one cycle then original pose) and belly-up paw motion (125 ms per frame, loop). 34 original embedded PNGs unchanged, 22 additional derived frames generated and frozen at load. CI tests clip indexing, real-art pixel changes, exact ground-row preservation, and prior runtime invariants. These are local deformations rather than full anatomical stretch entry/exit or rolling. Physical visual acceptance, performance and SmartScreen remain NOT TESTED/PENDING.
