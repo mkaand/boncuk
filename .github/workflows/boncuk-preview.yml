@@ -144,7 +144,7 @@ jobs:
           $report = Join-Path $PWD 'dist/benchmark.txt'
           $p = Start-Process -FilePath $exe -ArgumentList @('--benchmark', ('"' + $report + '"')) -PassThru -Wait
           if ($p.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Benchmark failed' }
-          $values = Get-Content $report | ConvertFrom-StringData
+          $values = Get-Content -LiteralPath $report -Raw | ConvertFrom-StringData
           if ($values.version -ne (Get-Content VERSION -Raw).Trim()) { throw 'Benchmark version mismatch' }
           foreach ($key in @('asset_load_ms','transition_20_ms','process_cpu_ms','working_set_bytes','private_bytes')) {
             $number = [double]::Parse($values[$key], [Globalization.CultureInfo]::InvariantCulture)
