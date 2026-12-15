@@ -18,7 +18,8 @@ namespace Boncuk {
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
         [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
-        private static readonly uint ownPid = (uint)Process.GetCurrentProcess().Id;
+        private static readonly uint ownPid = CurrentPid();
+        private static uint CurrentPid() { using (var p = Process.GetCurrentProcess()) return (uint)p.Id; }
 
         internal static bool Covers(Drawing.Rectangle window, Drawing.Rectangle screen) {
             return screen.Width > 0 && screen.Height > 0 &&
@@ -45,6 +46,63 @@ namespace Boncuk {
                 Covers(new Drawing.Rectangle(-1921,-1,1922,1082),screen) &&
                 !Covers(new Drawing.Rectangle(-1920,0,1920,1040),screen) &&
                 !Covers(new Drawing.Rectangle(0,0,1920,1080),screen);
+        }
+    }
+
+    // Samples the actual running desktop process only on explicit request.
+    // No file, machine identifier, title, network, or automatic clipboard access.
+    internal sealed class RuntimeSample : IDisposable {
+        private readonly Process process = Process.GetCurrentProcess();
+        private readonly Stopwatch clock = Stopwatch.StartNew();
+        private readonly TimeSpan startCpu;
+        private readonly string initialState;
+        private readonly int processors = Math.Max(1, Environment.ProcessorCount);
+        private bool mixed;
+        private int samples;
+        private long wsMin = long.MaxValue, wsMax, privateMin = long.MaxValue, privateMax;
+        private double cpuMs;
+        internal double ElapsedSeconds { get { return clock.Elapsed.TotalSeconds; } }
+        internal RuntimeSample(string state) {
+            initialState = state;
+            try { process.Refresh(); startCpu = process.TotalProcessorTime; Capture(state); }
+            catch { process.Dispose(); throw; }
+        }
+        internal void Capture(string state) {
+            process.Refresh();
+            long ws = process.WorkingSet64, pv = process.PrivateMemorySize64;
+            cpuMs = (process.TotalProcessorTime - startCpu).TotalMilliseconds;
+            wsMin = Math.Min(wsMin, ws); wsMax = Math.Max(wsMax, ws);
+            privateMin = Math.Min(privateMin, pv); privateMax = Math.Max(privateMax, pv);
+            mixed |= state != initialState;
+            samples++;
+        }
+        internal static double CpuPercent(double cpu, double wall, int cores) {
+            return wall > 0 && cores > 0 ? 100 * Math.Max(0, cpu) / wall / cores : 0;
+        }
+        private static string Number(double n) { return n.ToString("F3", CultureInfo.InvariantCulture); }
+        internal string Report() {
+            double seconds = ElapsedSeconds;
+            return String.Join(Environment.NewLine, new[] {
+                "version=" + VersionInfo.Label,
+                "scope=running desktop process; sampling overhead included",
+                "duration_seconds=" + Number(seconds),
+                "samples=" + samples.ToString(CultureInfo.InvariantCulture),
+                "initial_state=" + initialState,
+                "sampled_state_changed=" + mixed.ToString(),
+                "logical_processors=" + processors.ToString(CultureInfo.InvariantCulture),
+                "cpu_total_ms=" + Number(cpuMs),
+                "cpu_percent_all_logical_processors=" + Number(CpuPercent(cpuMs,seconds*1000,processors)),
+                "working_set_min_mib=" + Number(wsMin/1048576.0),
+                "working_set_max_mib=" + Number(wsMax/1048576.0),
+                "private_min_mib=" + Number(privateMin/1048576.0),
+                "private_max_mib=" + Number(privateMax/1048576.0)
+            });
+        }
+        public void Dispose() { process.Dispose(); }
+        internal static bool SelfTest() {
+            return Math.Abs(CpuPercent(1000,2000,4)-12.5) < .0001 &&
+                CpuPercent(0,2000,4) == 0 && CpuPercent(1000,0,4) == 0 &&
+                CpuPercent(-1,2000,4) == 0;
         }
     }
 
