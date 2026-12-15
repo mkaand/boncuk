@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.6
+
+- Replace static stretch and belly-up playback with two 12-frame procedurally derived motion clips. Stretch plays once then holds its original pose; belly-up repeats gentle alternating paw movement.
+- Generate and freeze frames once at load; preserve the original 34 embedded PNGs, walking cadence and ground contact rows.
+- Test clip timing, bounds, visible motion on real art, immutable ground rows and manual playback. Full roll, grooming, cardboard box and anatomical pose transitions remain pending.
+- Physical visual quality and CPU/RAM acceptance not yet tested. Unsigned alpha.
+
 ## 0.1.0-alpha.5
 
 - Add explicit current-user Windows startup registration, with confirmation, path update and removal controls. No startup changes on ordinary launch or settings save.
