@@ -2,20 +2,24 @@
 
 The Windows alpha adds an anchored 180 ms pose blend to the autonomous and interaction preview. The canonical version is in [VERSION](../../VERSION). The native C# / WPF GUI uses Windows .NET Framework without PowerShell at runtime. It is unsigned.
 
-1. Extract the complete CI preview package and double-click `Boncuk.exe`. The EXE contains all 34 sprite resources; no external asset directories are needed. Keep license and documentation when redistributing.
+1. Extract the complete CI preview package and double-click `Boncuk.exe`. The EXE contains all 40 sprite resources; no external asset directories are needed. Keep license and documentation when redistributing.
 2. Boncuk automatically alternates walking and rest states. The tray menu has Autonomous, Demo Mode, Animation (manual poses), Pause and Quit. Right-click the pet to toggle pause. Left-click in Autonomous mode to trigger a short seated blink reaction. Drag horizontally along the taskbar to reposition the pet. Hide/Show in the tray suspends/resumes the window and timer without advancing behavior.
-3. Demo Mode cycles all six states; choose Autonomous to restore random behavior. Manual selections remain until a new mode is selected.
+3. Demo Mode cycles all eight states; choose Autonomous to restore random behavior. Manual selections remain until a new mode is selected.
 
 ## Settings
 
 Open Settings from the tray. Size changes preserve the relative stride; activity changes future walk/rest durations, not the gait speed at a given size. Save stores preferences in `%LOCALAPPDATA%/Boncuk/preferences.ini`; Cancel makes no changes. Defaults resets the dialog fields before saving. System/Light/Dark changes the settings window only; system appearance is sampled when it opens or selection changes. Always-on-top and click reaction are optional. No auto-start or network access is added. The same paw icon is embedded in the EXE. The preview includes SHA256SUMS.txt and build-info.json; Authenticode status is NotSigned. See the repository code signing policy.
 
-Published original Boncuk assets: each PNG is 240×176. The rest directory contains seated-00/01, loaf-00/01, sleep-00/01/02/03, stretch-00 and belly-00 (all .png). No owner photos or Yoko art included. The owner authorized public pixel-art publication on 2026-12-14. The 34 PNGs and Git blob manifest are tracked here; CI validates and packages them.
+Published original Boncuk assets: each PNG is 240×176. The rest directory contains seated-00/01, loaf-00/01, sleep-00/01/02/03, stretch-00 and belly-00 (all .png). No owner photos or Yoko art included. The owner authorized public pixel-art publication on 2026-12-14. The 40 PNGs and Git blob manifest are tracked here; CI validates and packages them.
 
-`--validate` checks all required PNG files; `--self-test` additionally tests tray icon, gait constants and seeded behavior logic. CI uses a separate non-distributed fixture executable for negative tests, verifies all 34 embedded resource hashes against the published PNGs, and runs the final executable's diagnostic modes without any asset directories. Normal launch allows one instance per user/session. Paused and settings polling is 4 Hz; hidden timers remain stopped. Actual resource measurements are pending.
+`--validate` checks all required PNG files; `--self-test` additionally tests tray icon, gait constants and seeded behavior logic. CI uses a separate non-distributed fixture executable for negative tests, verifies all 40 embedded resource hashes against the published PNGs, and runs the final executable's diagnostic modes without any asset directories. Normal launch allows one instance per user/session. Paused and settings polling is 4 Hz; hidden timers remain stopped. Actual resource measurements are pending.
 
 The accepted 24-frame v0.0.6 walk remains at 30 ms and 2 DIP per pose at 100% size. Rest poses have blinking or subtle breathing; stretch and belly-up each use a 12-frame motion clip derived from the original embedded pose at load time. Stretch plays once over 1.8 seconds then holds its base pose; belly-up repeats every 1.5 seconds. Ground rows are unchanged. Full roll and anatomical transitions remain pending. State changes use a short opacity blend with anchored movement; full anatomical transition animations are still pending. Experimental display selection in Settings; unavailable displays fall back to primary. Mixed-DPI and hotplug behavior require desktop acceptance. Left-facing artwork mirrored. Native GUI interactions, performance and the new asset transitions remain NOT TESTED until physical acceptance. See [Windows acceptance](../../docs/WINDOWS_ACCEPTANCE.md).
 
 ## Optional startup
 
 Tray > Start with Windows > Enable for this copy registers the current executable path in the current user's Run key after confirmation. It is never enabled automatically. Keep the executable in a permanent folder. If moved, explicitly select Update path to this copy. Disable removes only Boncuk's startup entry. Windows may independently block or disable startup; the menu reports registration, not guaranteed execution. No administrator rights required. About Boncuk displays version and credits.
+
+## Grooming and cardboard box
+
+Groom uses four distinct original sprite poses with a 2.2-second loop. Box uses two original compositions with the loaf sprite inside an open cardboard box and a 5-second blink cycle. Both work in Autonomous, Demo and manual selection. Full box entry/exit and anatomically interpolated grooming remain pending; physical visual acceptance is not tested.
