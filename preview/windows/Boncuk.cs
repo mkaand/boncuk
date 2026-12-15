@@ -64,7 +64,7 @@ namespace Boncuk {
                     }
                     if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
                         WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
-                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest()) return 1;
+                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest() || !PoseMotion.SelfTest() || !rest.VerifyMotion(fixtureRoot == null)) return 1;
                     return 0;
                 }
         }
@@ -237,6 +237,7 @@ namespace Boncuk {
             if (interaction) return Elapsed < 350 || (Elapsed >= 1200 && Elapsed < 1400) ? 1 : 0;
             if (State == PetState.Seated || State == PetState.Loaf) return Elapsed % 5000 >= 4800 ? 1 : 0;
             if (State == PetState.Sleep) return (int)(Elapsed / 450) % 4;
+            if (State == PetState.Stretch || State == PetState.Belly) return PoseMotion.Index(State, Elapsed);
             return 0;
         }
         internal static bool SelfTest() {
@@ -247,7 +248,8 @@ namespace Boncuk {
                 bool x = a.Advance(720, true), y = b.Advance(720, true);
                 if (x != y || a.State != b.State || a.Elapsed != b.Elapsed) return false;
                 seen.Add(a.State);
-                if (a.RestIndex() < 0 || a.RestIndex() > (a.State == PetState.Sleep ? 3 : 1)) return false;
+                int max = a.State == PetState.Sleep ? 3 : (a.State == PetState.Stretch || a.State == PetState.Belly ? PoseMotion.Count - 1 : 1);
+                if (a.RestIndex() < 0 || a.RestIndex() > max) return false;
             }
             if (seen.Count != 6) return false;
             a.SetMode(PetMode.Demo);
@@ -256,6 +258,11 @@ namespace Boncuk {
                 if (a.State != DemoOrder[i] || !a.Advance(4500, true)) return false;
             }
             if (a.State != PetState.Walk) return false;
+            a.Select(PetState.Stretch);
+            if (a.Advance(900, true) || a.RestIndex() != 6) return false;
+            if (a.Advance(900, true) || a.RestIndex() != 0) return false;
+            a.Select(PetState.Belly);
+            if (a.Advance(625, true) || a.RestIndex() != 5) return false;
             a.Select(PetState.Sleep);
             if (a.Advance(100000, true) || a.State != PetState.Sleep) return false;
             a.Select(PetState.Seated);
@@ -280,16 +287,17 @@ namespace Boncuk {
             seated = Program.LoadFrames(path, "seated-", 2, fixtureRoot);
             loaf = Program.LoadFrames(path, "loaf-", 2, fixtureRoot);
             sleep = Program.LoadFrames(path, "sleep-", 4, fixtureRoot);
-            stretch = Program.LoadFrames(path, "stretch-", 1, fixtureRoot);
-            belly = Program.LoadFrames(path, "belly-", 1, fixtureRoot);
+            stretch = PoseMotion.Build(Program.LoadFrames(path, "stretch-", 1, fixtureRoot)[0], PetState.Stretch);
+            belly = PoseMotion.Build(Program.LoadFrames(path, "belly-", 1, fixtureRoot)[0], PetState.Belly);
         }
+        internal bool VerifyMotion(bool requireMotion) { return PoseMotion.Verify(stretch, requireMotion) && PoseMotion.Verify(belly, requireMotion); }
         internal BitmapSource Get(PetState state, int index) {
             switch (state) {
                 case PetState.Seated: return seated[index];
                 case PetState.Loaf: return loaf[index];
                 case PetState.Sleep: return sleep[index];
-                case PetState.Stretch: return stretch[0];
-                case PetState.Belly: return belly[0];
+                case PetState.Stretch: return stretch[index];
+                case PetState.Belly: return belly[index];
                 default: throw new InvalidOperationException("Walking uses separate frames.");
             }
         }
