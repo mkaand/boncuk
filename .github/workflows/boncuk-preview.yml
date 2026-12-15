@@ -48,10 +48,11 @@ jobs:
           $source = (Resolve-Path 'preview/windows/Boncuk.cs').Path
           $pref = (Resolve-Path 'preview/windows/Preferences.cs').Path
           $startup = (Resolve-Path 'preview/windows/Startup.cs').Path
+          $motion = (Resolve-Path 'preview/windows/PoseMotion.cs').Path
           $versionSource = Join-Path $env:RUNNER_TEMP 'BoncukVersion.cs'
           $bootstrap = Join-Path $env:RUNNER_TEMP 'BoncukIconBuilder.exe'
           $icon = Join-Path $env:RUNNER_TEMP 'Boncuk.ico'
-          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$bootstrap") @refs $source $pref $startup $versionSource
+          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$bootstrap") @refs $source $pref $startup $motion $versionSource
           if ($LASTEXITCODE -ne 0) { throw 'Icon builder compilation failed' }
           $p = Start-Process -FilePath $bootstrap -ArgumentList @('--export-icon', ('"' + $icon + '"')) -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path $icon)) { throw 'Paw icon export failed' }
@@ -68,7 +69,7 @@ jobs:
           }
           $resources += "/resource:$((Resolve-Path LICENSE).Path),Boncuk.License"
           $resources += "/resource:$((Resolve-Path 'preview/windows/asset-manifest.json').Path),Boncuk.AssetManifest"
-          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") ("/win32icon:$icon") @refs @resources $source $pref $startup $versionSource
+          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") ("/win32icon:$icon") @refs @resources $source $pref $startup $motion $versionSource
           if ($LASTEXITCODE -ne 0) { throw 'C# compilation failed' }
           $expected = (Get-Content VERSION -Raw).Trim()
           $product = (Get-Item (Join-Path $out 'Boncuk.exe')).VersionInfo.ProductVersion
