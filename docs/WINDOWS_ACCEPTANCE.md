@@ -59,3 +59,7 @@ Two generated 12-frame clips: stretch (150 ms per frame, one cycle then original
 ## 0.1.0-alpha.7 candidate
 
 Adds four generated grooming pose PNGs and two cardboard box composites (240×176, ground-aligned), preserving all prior PNGs. CI checks 40 embedded source sprites, both new state loops, deterministic eight-state simulation and prior regressions. Box entry/exit and physical visual acceptance remain pending; unsigned.
+
+## 0.1.0-alpha.8 candidate
+
+Single-raster premultiplied blending replaces stacked translucent sprites; tests cover exact endpoints, opaque overlap midpoint and interruption source continuity. Walk/seated 300 ms; other states 180 ms. Walk clock slices elapsed time at each frame boundary and discards surplus time on state exit; test verifies exactly 120 steps over five demo gait cycles despite delayed tick. 40 original embedded PNGs unchanged. No new anatomical transition artwork. Physical visual quality, settings, startup, mixed DPI, performance and SmartScreen remain pending.

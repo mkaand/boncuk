@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.1.0--alpha.7-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.1.0--alpha.8-orange)](VERSION)
 [![Windows CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -46,7 +46,7 @@ No PowerShell execution-policy changes, AI subscription, API keys or network con
 - Automatically alternates walking and rest, or shows all eight states in Demo Mode.
 - Blinks in response to a left click in Autonomous mode; can be dragged horizontally.
 - Supports pause/resume, hide/show and quit via a custom paw-shaped tray icon.
-- Uses a short anchored visual blend between poses (not yet anatomical transition animation).
+- Uses an anchored, single-raster premultiplied blend (300 ms walk/seated, 180 ms other poses), retaining opacity in overlapping areas and continuing from the visible image when interrupted. Walking exits at an exact completed gait cycle; anatomical transition artwork remains pending.
 - Paw grooming includes four distinct poses; cardboard box includes a blinking rest pose. Both are available in autonomous, demo and manual modes.
 - Stretch has a single 1.8-second motion cycle; belly-up has a repeating 1.5-second paw-motion cycle. These are local texture deformations, not a full roll or skeletal rig.
 - Settings: four sizes, Calm/Normal/Active behavior, System/Light/Dark settings appearance, always-on-top and click reaction toggles. Preferences are stored locally.
