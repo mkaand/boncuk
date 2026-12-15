@@ -27,6 +27,9 @@ jobs:
           [assembly: AssemblyVersion("$numeric")]
           [assembly: AssemblyFileVersion("$numeric")]
           [assembly: AssemblyInformationalVersion("$version")]
+          [assembly: AssemblyProduct("Boncuk")]
+          [assembly: AssemblyTitle("Boncuk Desktop Pet")]
+          [assembly: AssemblyDescription("A little purr in every pixel.")]
           namespace Boncuk { internal static class VersionInfo { internal const string Label = "$version"; } }
           "@
           $code | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'BoncukVersion.cs') -Encoding UTF8
@@ -129,6 +132,26 @@ jobs:
           Copy-Item (Join-Path $src 'asset-manifest.json') (Join-Path $PWD 'dist/asset-manifest.json')
           Copy-Item VERSION,LICENSE (Join-Path $PWD 'dist')
           Copy-Item (Join-Path $src 'README.md') (Join-Path $PWD 'dist/README.md')
+      - name: Record executable integrity and Authenticode status
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Join-Path $PWD 'dist/Boncuk.exe'
+          $sig = Get-AuthenticodeSignature -LiteralPath $exe
+          if ($sig.Status -ne 'NotSigned') { throw "Unexpected preview signature status: $($sig.Status)" }
+          $file = Get-Item -LiteralPath $exe
+          if ($file.VersionInfo.ProductName -ne 'Boncuk') { throw 'Product metadata mismatch' }
+          $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Boncuk.exe" | Set-Content -LiteralPath (Join-Path $PWD 'dist/SHA256SUMS.txt') -Encoding ASCII
+          [ordered]@{
+            version = (Get-Content VERSION -Raw).Trim()
+            sourceCommit = $env:GITHUB_SHA
+            runId = $env:GITHUB_RUN_ID
+            sha256 = $hash
+            authenticode = $sig.Status.ToString()
+            productName = $file.VersionInfo.ProductName
+            notice = 'Unsigned preview. Hash verifies file integrity, not publisher trust.'
+          } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $PWD 'dist/build-info.json') -Encoding UTF8
       - uses: actions/upload-artifact@v4
         with:
           name: Boncuk-${{ steps.version.outputs.version }}-Windows-preview

@@ -43,3 +43,7 @@ Adds local preference parsing, atomic replacement, size-scaled stride, activity-
 ## 0.1.0-alpha.3 candidate
 
 Single executable embeds all 34 original sprites plus manifest and MIT code license. Tests compare embedded resource bytes against the published files, exercise standalone loader and named mutex lifecycle, and retain negative fixture tests on the non-distributed bootstrap. Normal app is single instance per user/session; paused/settings polling reduced to 4 Hz. Physical launch, duplicate-launch UX and CPU/RAM measurements remain NOT TESTED. No autostart, multi-monitor or new animation changes in this increment.
+
+## 0.1.0-alpha.4 candidate
+
+Persisted display selection with cached system-DPI work area and primary fallback. Geometry self-test covers negative display coordinates at 125% scale. Mixed-DPI, hotplug, and physical monitor selection NOT TESTED. CI reports NotSigned and executable SHA-256; trusted signing remains BLOCKED on provider approval/identity and rights review. No autostart changes or new artwork.
