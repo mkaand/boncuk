@@ -39,3 +39,7 @@ Adds an anchored 180 ms opacity blend between states. The blend is not a physica
 ## 0.1.0-alpha.2 candidate
 
 Adds local preference parsing, atomic replacement, size-scaled stride, activity-dependent future state durations, settings appearance and opt-in click/topmost controls; embeds the accepted tray paw icon in the executable. No sprite changes. Physical settings interaction, DPI, performance and new alpha visual behavior remain NOT TESTED. No auto-start or system policy changes.
+
+## 0.1.0-alpha.3 candidate
+
+Single executable embeds all 34 original sprites plus manifest and MIT code license. Tests compare embedded resource bytes against the published files, exercise standalone loader and named mutex lifecycle, and retain negative fixture tests on the non-distributed bootstrap. Normal app is single instance per user/session; paused/settings polling reduced to 4 Hz. Physical launch, duplicate-launch UX and CPU/RAM measurements remain NOT TESTED. No autostart, multi-monitor or new animation changes in this increment.
