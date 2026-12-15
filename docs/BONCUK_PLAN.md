@@ -1,23 +1,26 @@
 # Boncuk development plan
 
-**Status:** Foundation in progress; owner approved the slimmer, longer, stripe-free character direction. Windows walking v0.0.6 is owner-accepted; v0.0.9 interaction and public assets are CI-verified; alpha candidate uses canonical versioning and a visual transition bridge.
+**Status:** Windows v0.1.0-alpha.10 owner-accepted (OP-006, 12/12 functional tests). Shared runtime foundation in progress. Performance optimization and trusted signing remain open.
 
 ## Product intent
 
 An offline desktop companion inspired by Boncuk, with a reusable character pipeline. The slogan is **A little purr in every pixel.**
 
-## Initial milestones
+## Milestones
 
-| Milestone | Scope | State |
+| Sprint | Scope | State |
 | --- | --- | --- |
-| Foundation | Branding, attribution, asset policy, baseline verification | In progress |
-| Character | Private intake, approved identity brief, master art and batch animation reviews | Pending |
-| Windows | Native desktop overlay, shared runtime loader, playback, tray, settings and display/DPI tests | Proposed |
-| Linux | Evaluate X11 and Wayland separately; desktop overlay, playback, tray and packaging | Proposed |
-| macOS | Preserve upstream compatibility; test a separately branded Boncuk bundle | Proposed |
-| Release | CI, platform acceptance, asset rights review, packaging | Pending |
+| 0 | Foundation | Completed |
+| 1–5 | Windows runtime, current eight behaviors, interaction and personalization | Accepted on owner desktop |
+| 6 | Performance and distribution | Partial; measured baseline, signing pending |
+| 7 | Shared character runtime | Core exporter candidate |
+| 8 | Linux (X11 and Wayland separately) | Pending |
+| 9 | macOS AppKit adaptation | Pending |
+| 10 | Advanced anatomical animations | Pending |
+| 11 | Custom pet platform | Pending |
+| 12 | Stable multiplatform release | Pending |
 
-Platform order and implementation choices are proposals, not commitments. Select the runtime technology after a focused feasibility review. Do not claim working Windows, Linux or Boncuk macOS builds until tested.
+Version roadmap: 0.2.x shared runtime and Windows optimization; 0.3.x distribution; 0.4.x Linux; 0.5.x macOS; 0.6–0.9 advanced animation/custom pets; 1.0 stable subject to acceptance. Platform implementation choices remain proposals.
 
 ## Shared character contract
 
@@ -38,7 +41,7 @@ Maintain upstream tests and existing character contracts. Add platform-neutral v
 
 ## Next work
 
-1. Complete anatomical transition clips, stretch and roll motion; preserve accepted walk.
-2. Batch Windows alpha acceptance, then settings, DPI and multi-monitor work.
-3. Measure performance and improve portable distribution; evaluate Linux and macOS ports.
-4. Keep code MIT, preserve upstream credits, and decide separate Boncuk artwork reuse terms before stable release.
+1. Verify core runtime export against the existing DeskLoaf schema and accepted source pixels.
+2. Extend the portable contract and loader for all eight behaviors without inventing missing anatomical transition art.
+3. Optimize Windows performance against the measured baseline; evaluate Linux compositor restrictions and macOS integration.
+4. Keep trusted signing and asset rights review as separate release gates.
