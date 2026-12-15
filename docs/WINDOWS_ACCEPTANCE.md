@@ -47,3 +47,7 @@ Single executable embeds all 34 original sprites plus manifest and MIT code lice
 ## 0.1.0-alpha.4 candidate
 
 Persisted display selection with cached system-DPI work area and primary fallback. Geometry self-test covers negative display coordinates at 125% scale. Mixed-DPI, hotplug, and physical monitor selection NOT TESTED. CI reports NotSigned and executable SHA-256; trusted signing remains BLOCKED on provider approval/identity and rights review. No autostart changes or new artwork.
+
+## 0.1.0-alpha.5 candidate
+
+Explicit opt-in per-user startup and About dialog. Isolated registry tests verify quoted paths, rejection of relative/invalid paths and preservation of unrelated values. Real sign-in and startup management behavior NOT TESTED; no actual Run key is changed by CI. All prior animation and physical acceptance limitations remain.

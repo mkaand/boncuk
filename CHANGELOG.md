@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.5
+
+- Add explicit current-user Windows startup registration, with confirmation, path update and removal controls. No startup changes on ordinary launch or settings save.
+- Add About dialog with version and credits.
+- Test registry operations using an isolated temporary key, never the real Run key. Bound Windows CI job duration.
+- No new sprite changes. Physical sign-in, Windows startup policy, mixed-DPI and signing acceptance remain pending.
+
 ## 0.1.0-alpha.4
 
 - Experimental persisted display selection with primary fallback, cached work-area geometry, and signed-coordinate/DPI conversion tests. Mixed-DPI physical acceptance pending.
