@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.8
+
+- Replace stacked sprite opacity fades with single premultiplied raster transitions; opaque overlap stays opaque, and interrupted transitions start from the visible raster.
+- Walk/seated blends use 300 ms, other pose blends 180 ms. Explicit manual selection while paused or hidden snaps to the selected pose.
+- Split walking elapsed time at frame boundaries and stop precisely at the completed gait cycle, preventing extra steps after state selection even during delayed ticks.
+- Test exact endpoints, opaque midpoint, interruption continuity and delayed-tick cycle exit. Preserve all 40 original PNGs and accepted gait timing. Anatomical transition artwork, physical visual quality and performance acceptance remain pending.
+
 ## 0.1.0-alpha.7
 
 - Add four original grooming frames (lift paw, lick, cheek rub, lower) and two cardboard-box resting/blink frames, aligned on the existing canvas.
