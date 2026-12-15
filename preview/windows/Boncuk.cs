@@ -64,7 +64,7 @@ namespace Boncuk {
                     }
                     if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
                         WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
-                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest()) return 1;
+                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest()) return 1;
                     return 0;
                 }
         }
@@ -295,6 +295,18 @@ namespace Boncuk {
         }
     }
 
+    internal static class DisplayGeometry {
+        internal static Rect ToDip(Drawing.Rectangle area, double sx, double sy) {
+            if (sx <= 0 || sy <= 0 || Double.IsNaN(sx) || Double.IsNaN(sy) || Double.IsInfinity(sx) || Double.IsInfinity(sy))
+                throw new ArgumentOutOfRangeException("scale");
+            return new Rect(area.X / sx, area.Y / sy, area.Width / sx, area.Height / sy);
+        }
+        internal static bool SelfTest() {
+            Rect a = ToDip(new Drawing.Rectangle(-1920, -40, 1920, 1040), 1.25, 1.25);
+            return a.Left == -1536 && a.Top == -32 && a.Width == 1536 && a.Bottom == 800;
+        }
+    }
+
     internal sealed class PetWindow : Window {
         private readonly BitmapSource[] frames;
         private readonly RestFrames rest;
@@ -318,6 +330,8 @@ namespace Boncuk {
         private int direction = 1;
         private double animationMs;
         private int frameIndex;
+        private Rect cachedArea;
+        private readonly Stopwatch displayClock = new Stopwatch();
 
         internal PetWindow(BitmapSource[] images, RestFrames resting) {
             frames = images; rest = resting;
@@ -342,7 +356,7 @@ namespace Boncuk {
             var layers = new Grid();
             layers.Children.Add(previousSprite); layers.Children.Add(sprite);
             Content = layers;
-            Rect area = SystemParameters.WorkArea;
+            Rect area = CurrentArea();
             Left = area.Left;
             Top = area.Bottom - Height;
             menu = new Forms.ContextMenuStrip();
@@ -379,8 +393,28 @@ namespace Boncuk {
             timer = new DispatcherTimer(DispatcherPriority.Render);
             timer.Interval = TimeSpan.FromMilliseconds(10);
             timer.Tick += Tick;
-            Loaded += delegate { clock.Restart(); timer.Start(); };
+            Loaded += delegate { displayClock.Reset(); Rect selected = CurrentArea(); Left = selected.Left; Top = selected.Bottom - Height; clock.Restart(); timer.Start(); };
             Closed += delegate { timer.Stop(); tray.Visible = false; tray.Dispose(); menu.Dispose(); pawIcon.Dispose(); };
+        }
+
+        // WPF's system-DPI transform is used consistently with WinForms
+        // screen coordinates. Per-monitor DPI transitions are not yet supported.
+        private Rect CurrentArea() {
+            if (displayClock.IsRunning && displayClock.ElapsedMilliseconds < 1000) return cachedArea;
+            cachedArea = SystemParameters.WorkArea;
+            if (preferences.Monitor != "Primary") {
+                var source = PresentationSource.FromVisual(this);
+                if (source != null && source.CompositionTarget != null) {
+                    var chosen = Forms.Screen.AllScreens.FirstOrDefault(s =>
+                        String.Equals(s.DeviceName, preferences.Monitor, StringComparison.OrdinalIgnoreCase));
+                    if (chosen != null) {
+                        Matrix m = source.CompositionTarget.TransformToDevice;
+                        cachedArea = DisplayGeometry.ToDip(chosen.WorkingArea, m.M11, m.M22);
+                    }
+                }
+            }
+            displayClock.Restart();
+            return cachedArea;
         }
 
         private void OpenSettings() {
@@ -397,10 +431,11 @@ namespace Boncuk {
                     }
                     double center = Left + Width / 2;
                     preferences = chosen;
+                    displayClock.Reset();
                     Width = 180 * preferences.Scale; Height = 132 * preferences.Scale;
                     Topmost = preferences.AlwaysOnTop;
                     behavior.ActivityLevel = preferences.ActivityLevel;
-                    Rect area = SystemParameters.WorkArea;
+                    Rect area = CurrentArea();
                     Left = Math.Max(area.Left, Math.Min(Math.Max(area.Left, area.Right - Width), center - Width / 2));
                     Top = area.Bottom - Height;
                 }
@@ -413,7 +448,7 @@ namespace Boncuk {
                 if (IsMouseCaptured) ReleaseMouseCapture();
                 Hide(); timer.Stop();
             } else {
-                Show(); clock.Restart(); timer.Start();
+                Show(); displayClock.Reset(); clock.Restart(); timer.Start();
             }
             hideItem.Text = hidden ? "Show Boncuk" : "Hide Boncuk";
         }
@@ -435,7 +470,7 @@ namespace Boncuk {
             double dy = (current.Y - pointerOrigin.Y) / scale;
             if (!dragging && Math.Abs(dx) < 4 && Math.Abs(dy) < 4) return;
             dragging = true;
-            Rect area = SystemParameters.WorkArea;
+            Rect area = CurrentArea();
             Left = Math.Max(area.Left, Math.Min(Math.Max(area.Left, area.Right - Width), dragOrigin + dx));
             Top = area.Bottom - Height;
             e.Handled = true;
@@ -498,7 +533,7 @@ namespace Boncuk {
         private void Tick(object sender, EventArgs e) {
             double dt = Math.Min(clock.Elapsed.TotalMilliseconds, 100);
             clock.Restart();
-            Rect area = SystemParameters.WorkArea;
+            Rect area = CurrentArea();
             double max = Math.Max(area.Left, area.Right - Width);
             double ground = area.Bottom - Height;
             double clamped = Math.Max(area.Left, Math.Min(max, Left));
