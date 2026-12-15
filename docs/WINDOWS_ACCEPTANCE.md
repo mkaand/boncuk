@@ -63,3 +63,7 @@ Adds four generated grooming pose PNGs and two cardboard box composites (240×17
 ## 0.1.0-alpha.8 candidate
 
 Single-raster premultiplied blending replaces stacked translucent sprites; tests cover exact endpoints, opaque overlap midpoint and interruption source continuity. Walk/seated 300 ms; other states 180 ms. Walk clock slices elapsed time at each frame boundary and discards surplus time on state exit; test verifies exactly 120 steps over five demo gait cycles despite delayed tick. 40 original embedded PNGs unchanged. No new anatomical transition artwork. Physical visual quality, settings, startup, mixed DPI, performance and SmartScreen remain pending.
+
+## 0.1.0-alpha.9 candidate
+
+Lazy raster transitions retain only the current generated frame, endpoint references and three pixel buffers, avoiding precomputation of skipped frames. Tests verify repeated-frame identity and prior-frame immutability. Fullscreen hide is an explicit persisted opt-in; geometry tests cover negative coordinates and ordinary work-area windows. CI runs a bounded asset/transition diagnostic benchmark. Real foreground detection, desktop performance, mixed DPI and other physical acceptance remain NOT TESTED. See WINDOWS_BATCH_ACCEPTANCE.md.
