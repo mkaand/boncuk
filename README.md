@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.1.0--alpha.2-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.1.0--alpha.3-orange)](VERSION)
 [![Windows CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -34,7 +34,7 @@ The original golden, stripe-free Boncuk character includes a 24-frame walk, seat
 
 1. Open [Windows CI builds](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml).
 2. Select a successful main-branch run and download its Windows preview artifact (GitHub sign-in may be required).
-3. Extract the entire ZIP and double-click `Boncuk.exe`. Keep the asset folders beside it.
+3. Extract `Boncuk.exe` from the ZIP and double-click it. All 34 sprite files are embedded; no companion asset directories are needed. Keep the accompanying license and documentation for redistribution.
 
 No PowerShell execution-policy changes, AI subscription, API keys or network connection are required at runtime. The EXE is unsigned. This is an **alpha**, not a stable release.
 
@@ -47,6 +47,7 @@ No PowerShell execution-policy changes, AI subscription, API keys or network con
 - Uses a short anchored visual blend between poses (not yet anatomical transition animation).
 - Settings: four sizes, Calm/Normal/Active behavior, System/Light/Dark settings appearance, always-on-top and click reaction toggles. Preferences are stored locally.
 - The original paw icon is embedded in Boncuk.exe and used in the system tray.
+- Single-file Windows executable with embedded sprites, one running instance per user/session, and reduced polling while paused.
 
 | Platform | Status |
 | --- | --- |

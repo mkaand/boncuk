@@ -4,6 +4,8 @@ using System.Linq;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Reflection;
+using System.Threading;
+using System.Security.Principal;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -22,33 +24,78 @@ namespace Boncuk {
                     using (var stream = File.Create(args[1])) icon.Save(stream);
                     return 0;
                 }
-                string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "frames");
-                BitmapSource[] frames = LoadFrames(path, "", WalkCadence.FrameCount);
-                var rest = new RestFrames(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "rest"));
-                if (args.Contains("--validate")) return 0;
-                if (args.Contains("--self-test")) {
-                    using (var icon = PawIcon.Create()) {
-                        if (icon.Width != 32 || icon.Height != 32) return 1;
+                bool diagnostic = args.Contains("--validate") || args.Contains("--self-test");
+                string fixtureRoot = null;
+                if (args.Length == 3 && diagnostic && args[1] == "--fixture-dir") fixtureRoot = Path.GetFullPath(args[2]);
+                else if (args.Length != 0 && !(args.Length == 1 && diagnostic)) return 1;
+                if (fixtureRoot != null && Assembly.GetExecutingAssembly().GetManifestResourceNames().Any(n => n.StartsWith("Boncuk.Sprite.", StringComparison.Ordinal))) return 1;
+                if (diagnostic) return Validate(fixtureRoot, args.Contains("--self-test"));
+                string sid;
+                using (var identity = WindowsIdentity.GetCurrent()) sid = identity.User.Value;
+                bool created;
+                using (var instance = new Mutex(true, @"Local\Boncuk.Desktop." + sid, out created)) {
+                    if (!created) {
+                        MessageBox.Show("Boncuk is already running. Look for the paw icon in the system tray.", "Boncuk", MessageBoxButton.OK, MessageBoxImage.Information);
+                        return 0;
                     }
-                    if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
-                        WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
-                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !Preferences.SelfTest()) return 1;
-                    return 0;
+                    try {
+                        BitmapSource[] frames = LoadFrames("frames", "", WalkCadence.FrameCount);
+                        var rest = new RestFrames("rest");
+                        Application app = new Application();
+                        app.ShutdownMode = ShutdownMode.OnMainWindowClose;
+                        return app.Run(new PetWindow(frames, rest));
+                    } finally { instance.ReleaseMutex(); }
                 }
-                Application app = new Application();
-                app.ShutdownMode = ShutdownMode.OnMainWindowClose;
-                return app.Run(new PetWindow(frames, rest));
             } catch (Exception ex) {
                 if (!args.Contains("--validate") && !args.Contains("--self-test") && !args.Contains("--export-icon")) MessageBox.Show(ex.Message, "Boncuk", MessageBoxButton.OK, MessageBoxImage.Error);
                 return 1;
             }
         }
 
-        internal static BitmapSource[] LoadFrames(string path, string prefix, int count) {
+        private static int Validate(string fixtureRoot, bool selfTest) {
+                BitmapSource[] frames = LoadFrames("frames", "", WalkCadence.FrameCount, fixtureRoot);
+                var rest = new RestFrames("rest", fixtureRoot);
+                // Touch both sets so compiler warnings remain errors.
+                if (frames.Length != WalkCadence.FrameCount || rest.Get(PetState.Seated, 0) == null) return 1;
+                if (!selfTest) return 0;
+                {
+                    using (var icon = PawIcon.Create()) {
+                        if (icon.Width != 32 || icon.Height != 32) return 1;
+                    }
+                    if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
+                        WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
+                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest()) return 1;
+                    return 0;
+                }
+        }
+
+        private static bool InstanceSelfTest() {
+            string name = @"Local\Boncuk.Test." + Guid.NewGuid().ToString("N");
+            bool first, second;
+            using (var owner = new Mutex(true, name, out first)) {
+                if (!first) return false;
+                try {
+                    using (var other = new Mutex(true, name, out second)) {
+                        if (second) { other.ReleaseMutex(); return false; }
+                    }
+                } finally { owner.ReleaseMutex(); }
+            }
+            using (var reopened = new Mutex(true, name, out first)) {
+                if (!first) return false;
+                reopened.ReleaseMutex();
+            }
+            return true;
+        }
+
+        internal static BitmapSource[] LoadFrames(string path, string prefix, int count, string fixtureRoot = null) {
             var frames = new BitmapSource[count];
             for (int i = 0; i < frames.Length; i++) {
-                string file = Path.Combine(path, prefix + i.ToString("D2") + ".png");
-                using (var stream = File.OpenRead(file)) {
+                string name = prefix + i.ToString("D2") + ".png";
+                string file = path + "/" + name;
+                using (var stream = fixtureRoot == null ?
+                    Assembly.GetExecutingAssembly().GetManifestResourceStream("Boncuk.Sprite." + file) :
+                    File.OpenRead(Path.Combine(fixtureRoot, path, name))) {
+                    if (stream == null) throw new InvalidDataException("Missing embedded sprite: " + file);
                     var decoder = new PngBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
                     var bitmap = decoder.Frames[0];
                     if (bitmap.PixelWidth != 240 || bitmap.PixelHeight != 176)
@@ -229,12 +276,12 @@ namespace Boncuk {
 
     internal sealed class RestFrames {
         private readonly BitmapSource[] seated, loaf, sleep, stretch, belly;
-        internal RestFrames(string path) {
-            seated = Program.LoadFrames(path, "seated-", 2);
-            loaf = Program.LoadFrames(path, "loaf-", 2);
-            sleep = Program.LoadFrames(path, "sleep-", 4);
-            stretch = Program.LoadFrames(path, "stretch-", 1);
-            belly = Program.LoadFrames(path, "belly-", 1);
+        internal RestFrames(string path, string fixtureRoot = null) {
+            seated = Program.LoadFrames(path, "seated-", 2, fixtureRoot);
+            loaf = Program.LoadFrames(path, "loaf-", 2, fixtureRoot);
+            sleep = Program.LoadFrames(path, "sleep-", 4, fixtureRoot);
+            stretch = Program.LoadFrames(path, "stretch-", 1, fixtureRoot);
+            belly = Program.LoadFrames(path, "belly-", 1, fixtureRoot);
         }
         internal BitmapSource Get(PetState state, int index) {
             switch (state) {
@@ -338,7 +385,7 @@ namespace Boncuk {
 
         private void OpenSettings() {
             if (settingsOpen) return;
-            settingsOpen = true;
+            settingsOpen = true; UpdateTimerInterval();
             try {
                 var dialog = new SettingsWindow(preferences);
                 if (dialog.ShowDialog() == true) {
@@ -357,7 +404,7 @@ namespace Boncuk {
                     Left = Math.Max(area.Left, Math.Min(Math.Max(area.Left, area.Right - Width), center - Width / 2));
                     Top = area.Bottom - Height;
                 }
-            } finally { settingsOpen = false; clock.Restart(); }
+            } finally { settingsOpen = false; clock.Restart(); UpdateTimerInterval(); }
         }
 
         private void ToggleHidden() {
@@ -408,7 +455,7 @@ namespace Boncuk {
         private void TogglePause() {
             paused = !paused;
             pauseItem.Text = paused ? "Resume" : "Pause";
-            clock.Restart();
+            clock.Restart(); UpdateTimerInterval();
         }
 
         private void RefreshMode() {
@@ -438,8 +485,13 @@ namespace Boncuk {
                 displayedState = behavior.State;
             }
             if (!Object.ReferenceEquals(sprite.Source, next)) sprite.Source = next;
-            // Idle work is limited to 20 Hz; walking timing is unchanged.
-            TimeSpan interval = TimeSpan.FromMilliseconds(behavior.State == PetState.Walk || IsTransitioning ? 10 : 50);
+            UpdateTimerInterval();
+        }
+        private void UpdateTimerInterval() {
+            // No change to the accepted walking clock. Paused/settings states need
+            // only occasional work-area clamping; hidden windows stop the timer.
+            int ms = paused || settingsOpen ? 250 : behavior.State == PetState.Walk || IsTransitioning ? 10 : 50;
+            TimeSpan interval = TimeSpan.FromMilliseconds(ms);
             if (timer.Interval != interval) timer.Interval = interval;
         }
 
@@ -448,8 +500,10 @@ namespace Boncuk {
             clock.Restart();
             Rect area = SystemParameters.WorkArea;
             double max = Math.Max(area.Left, area.Right - Width);
-            Top = area.Bottom - Height;
-            Left = Math.Max(area.Left, Math.Min(max, Left));
+            double ground = area.Bottom - Height;
+            double clamped = Math.Max(area.Left, Math.Min(max, Left));
+            if (Top != ground) Top = ground;
+            if (Left != clamped) Left = clamped;
             if (paused || hidden || pointerDown || settingsOpen) return;
             // Keep the pet anchored while the visual bridge plays. Do not consume
             // behavior time or stride distance during a pose change.

@@ -2,7 +2,7 @@
 
 The Windows alpha adds an anchored 180 ms pose blend to the autonomous and interaction preview. The canonical version is in [VERSION](../../VERSION). The native C# / WPF GUI uses Windows .NET Framework without PowerShell at runtime. It is unsigned.
 
-1. Extract the complete CI preview package and double-click `Boncuk.exe`. Keep the `frames/` (24 PNGs, 00–23) and `rest/` directories beside the EXE.
+1. Extract the complete CI preview package and double-click `Boncuk.exe`. The EXE contains all 34 sprite resources; no external asset directories are needed. Keep license and documentation when redistributing.
 2. Boncuk automatically alternates walking and rest states. The tray menu has Autonomous, Demo Mode, Animation (manual poses), Pause and Quit. Right-click the pet to toggle pause. Left-click in Autonomous mode to trigger a short seated blink reaction. Drag horizontally along the taskbar to reposition the pet. Hide/Show in the tray suspends/resumes the window and timer without advancing behavior.
 3. Demo Mode cycles all six states; choose Autonomous to restore random behavior. Manual selections remain until a new mode is selected.
 
@@ -12,6 +12,6 @@ Open Settings from the tray. Size changes preserve the relative stride; activity
 
 Published original Boncuk assets: each PNG is 240×176. The rest directory contains seated-00/01, loaf-00/01, sleep-00/01/02/03, stretch-00 and belly-00 (all .png). No owner photos or Yoko art included. The owner authorized public pixel-art publication on 2026-12-14. The 34 PNGs and Git blob manifest are tracked here; CI validates and packages them.
 
-`--validate` checks all required PNG files; `--self-test` additionally tests tray icon, gait constants and seeded behavior logic. CI uses synthetic fixtures for negative tests, then verifies and loads the published original assets before uploading a complete artifact.
+`--validate` checks all required PNG files; `--self-test` additionally tests tray icon, gait constants and seeded behavior logic. CI uses a separate non-distributed fixture executable for negative tests, verifies all 34 embedded resource hashes against the published PNGs, and runs the final executable's diagnostic modes without any asset directories. Normal launch allows one instance per user/session. Paused and settings polling is 4 Hz; hidden timers remain stopped. Actual resource measurements are pending.
 
 The accepted 24-frame v0.0.6 walk remains at 30 ms and 2 DIP per pose at 100% size. Rest poses have blinking or subtle breathing; stretch and belly-up are static poses for now. State changes use a short opacity blend with anchored movement; full anatomical transition animations are still pending. Primary display only; left-facing artwork mirrored. Native GUI interactions, performance and the new asset transitions remain NOT TESTED until physical acceptance. See [Windows acceptance](../../docs/WINDOWS_ACCEPTANCE.md).
