@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.4
+
+- Experimental persisted display selection with primary fallback, cached work-area geometry, and signed-coordinate/DPI conversion tests. Mixed-DPI physical acceptance pending.
+- CI records actual Authenticode status, executable SHA-256 and source commit; sets Boncuk product metadata. Preview remains unsigned.
+- Added signing policy and free OSS signing eligibility research. No security bypass or external enrollment.
+
 ## 0.1.0-alpha.3
 
 - Embed all 34 verified Boncuk sprites, asset manifest and code license into one portable executable. No runtime asset directories required.
