@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.1.0--alpha.6-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.1.0--alpha.7-orange)](VERSION)
 [![Windows CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -26,25 +26,28 @@ Boncuk is a free, locally running desktop pet inspired by my real cat. This is a
 <p align="center">
   <img src="preview/windows/rest/stretch-00.png" alt="Stretch pose" width="150">
   <img src="preview/windows/rest/belly-00.png" alt="Belly-up pose" width="150">
+  <img src="preview/windows/rest/groom-01.png" alt="Paw grooming" width="150">
+  <img src="preview/windows/rest/box-00.png" alt="Cardboard box" width="150">
 </p>
 
-The original golden, stripe-free Boncuk character includes a 24-frame walk, seated blinking, loaf, subtle sleep breathing, and animated stretch and belly-up poses. Two 12-frame clips are derived locally at startup from the original stretch and belly-up sprites, preserving the ground anchor. All 34 PNGs are tracked with a verified [asset manifest](preview/windows/asset-manifest.json).
+The original golden, stripe-free Boncuk character includes a 24-frame walk, seated blinking, loaf, subtle sleep breathing, and animated stretch and belly-up poses. Two 12-frame clips are derived locally at startup from the original stretch and belly-up sprites, preserving the ground anchor. All 40 PNGs are tracked with a verified [asset manifest](preview/windows/asset-manifest.json).
 
 ## Download and run
 
 1. Open [Windows CI builds](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml).
 2. Select a successful main-branch run and download its Windows preview artifact (GitHub sign-in may be required).
-3. Extract `Boncuk.exe` from the ZIP and double-click it. All 34 sprite files are embedded; no companion asset directories are needed. Keep the accompanying license and documentation for redistribution.
+3. Extract `Boncuk.exe` from the ZIP and double-click it. All 40 sprite files are embedded; no companion asset directories are needed. Keep the accompanying license and documentation for redistribution.
 
 No PowerShell execution-policy changes, AI subscription, API keys or network connection are required at runtime. The EXE is unsigned. See the [code signing policy](docs/CODE_SIGNING.md). The CI package includes SHA-256 and actual Authenticode status. This is an **alpha**, not a stable release.
 
 ## What Boncuk does
 
 - Walks along the primary display's taskbar, turning at the edges.
-- Automatically alternates walking and rest, or shows all six states in Demo Mode.
+- Automatically alternates walking and rest, or shows all eight states in Demo Mode.
 - Blinks in response to a left click in Autonomous mode; can be dragged horizontally.
 - Supports pause/resume, hide/show and quit via a custom paw-shaped tray icon.
 - Uses a short anchored visual blend between poses (not yet anatomical transition animation).
+- Paw grooming includes four distinct poses; cardboard box includes a blinking rest pose. Both are available in autonomous, demo and manual modes.
 - Stretch has a single 1.8-second motion cycle; belly-up has a repeating 1.5-second paw-motion cycle. These are local texture deformations, not a full roll or skeletal rig.
 - Settings: four sizes, Calm/Normal/Active behavior, System/Light/Dark settings appearance, always-on-top and click reaction toggles. Preferences are stored locally.
 - The original paw icon is embedded in Boncuk.exe and used in the system tray.

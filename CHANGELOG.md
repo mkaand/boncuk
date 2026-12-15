@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.7
+
+- Add four original grooming frames (lift paw, lick, cheek rub, lower) and two cardboard-box resting/blink frames, aligned on the existing canvas.
+- Add two states to autonomous behavior, demo and manual selection. Grooming loop 2.2 seconds; box blink every 5 seconds.
+- Embed and verify 40 source PNGs; 22 additional stretch/belly frames generated at load. Preserve all prior PNGs and accepted gait.
+- Full box entry/exit and anatomically interpolated grooming transitions remain pending. Physical visual acceptance and signing pending.
+
 ## 0.1.0-alpha.6
 
 - Replace static stretch and belly-up playback with two 12-frame procedurally derived motion clips. Stretch plays once then holds its original pose; belly-up repeats gentle alternating paw movement.

@@ -170,7 +170,7 @@ namespace Boncuk {
         }
     }
 
-    internal enum PetState { Walk, Seated, Loaf, Sleep, Stretch, Belly }
+    internal enum PetState { Walk, Seated, Loaf, Sleep, Stretch, Belly, Groom, Box }
     internal enum PetMode { Auto, Demo, Manual }
 
     // No platform or renderer dependency; seeded simulation exercises the
@@ -178,7 +178,7 @@ namespace Boncuk {
     internal sealed class Behavior {
         private static readonly PetState[] DemoOrder = {
             PetState.Walk, PetState.Seated, PetState.Loaf, PetState.Sleep,
-            PetState.Stretch, PetState.Belly
+            PetState.Stretch, PetState.Belly, PetState.Groom, PetState.Box
         };
         private readonly Random random;
         private double duration;
@@ -202,6 +202,8 @@ namespace Boncuk {
                     case PetState.Loaf: duration = Seconds(12, 30); break;
                     case PetState.Sleep: duration = Seconds(20, 60); break;
                     case PetState.Stretch: duration = Seconds(2, 3); break;
+                    case PetState.Groom: duration = Seconds(5, 10); break;
+                    case PetState.Box: duration = Seconds(15, 35); break;
                     default: duration = Seconds(4, 7); break;
                 }
                 duration *= Preferences.ActivityMultiplier(ActivityLevel, state);
@@ -220,11 +222,12 @@ namespace Boncuk {
                 return DemoOrder[(Array.IndexOf(DemoOrder, State) + 1) % DemoOrder.Length];
             if (State == PetState.Walk) return PetState.Seated;
             if (State == PetState.Sleep) return random.Next(100) < 60 ? PetState.Stretch : PetState.Seated;
-            if (State == PetState.Stretch || State == PetState.Belly) return PetState.Seated;
+            if (State == PetState.Stretch || State == PetState.Belly || State == PetState.Groom || State == PetState.Box) return PetState.Seated;
             if (State == PetState.Loaf) return random.Next(100) < 55 ? PetState.Sleep : PetState.Seated;
             int n = random.Next(100);
-            return n < 40 ? PetState.Walk : n < 65 ? PetState.Loaf :
-                n < 85 ? PetState.Sleep : n < 95 ? PetState.Stretch : PetState.Belly;
+            return n < 34 ? PetState.Walk : n < 53 ? PetState.Loaf :
+                n < 68 ? PetState.Sleep : n < 75 ? PetState.Stretch : n < 82 ? PetState.Belly :
+                n < 93 ? PetState.Groom : PetState.Box;
         }
         internal bool Advance(double dt, bool walkCycleBoundary) {
             if (dt < 0 || double.IsNaN(dt) || double.IsInfinity(dt)) throw new ArgumentOutOfRangeException("dt");
@@ -238,6 +241,11 @@ namespace Boncuk {
             if (State == PetState.Seated || State == PetState.Loaf) return Elapsed % 5000 >= 4800 ? 1 : 0;
             if (State == PetState.Sleep) return (int)(Elapsed / 450) % 4;
             if (State == PetState.Stretch || State == PetState.Belly) return PoseMotion.Index(State, Elapsed);
+            if (State == PetState.Groom) {
+                double phase = Elapsed % 2200;
+                return phase < 500 ? 0 : phase < 1150 ? 1 : phase < 1750 ? 2 : 3;
+            }
+            if (State == PetState.Box) return Elapsed % 5000 >= 4800 ? 1 : 0;
             return 0;
         }
         internal static bool SelfTest() {
@@ -248,10 +256,10 @@ namespace Boncuk {
                 bool x = a.Advance(720, true), y = b.Advance(720, true);
                 if (x != y || a.State != b.State || a.Elapsed != b.Elapsed) return false;
                 seen.Add(a.State);
-                int max = a.State == PetState.Sleep ? 3 : (a.State == PetState.Stretch || a.State == PetState.Belly ? PoseMotion.Count - 1 : 1);
+                int max = (a.State == PetState.Sleep || a.State == PetState.Groom) ? 3 : (a.State == PetState.Stretch || a.State == PetState.Belly ? PoseMotion.Count - 1 : 1);
                 if (a.RestIndex() < 0 || a.RestIndex() > max) return false;
             }
-            if (seen.Count != 6) return false;
+            if (seen.Count != DemoOrder.Length) return false;
             a.SetMode(PetMode.Demo);
             if (a.Advance(4000, false) || !a.Advance(1, true) || a.State != PetState.Seated) return false;
             for (int i = 1; i < DemoOrder.Length; i++) {
@@ -263,6 +271,12 @@ namespace Boncuk {
             if (a.Advance(900, true) || a.RestIndex() != 0) return false;
             a.Select(PetState.Belly);
             if (a.Advance(625, true) || a.RestIndex() != 5) return false;
+            a.Select(PetState.Groom);
+            if (a.RestIndex() != 0 || a.Advance(500, true) || a.RestIndex() != 1 ||
+                a.Advance(650, true) || a.RestIndex() != 2 || a.Advance(600, true) || a.RestIndex() != 3 ||
+                a.Advance(450, true) || a.RestIndex() != 0) return false;
+            a.Select(PetState.Box);
+            if (a.Advance(4850, true) || a.RestIndex() != 1 || a.Advance(150, true) || a.RestIndex() != 0) return false;
             a.Select(PetState.Sleep);
             if (a.Advance(100000, true) || a.State != PetState.Sleep) return false;
             a.Select(PetState.Seated);
@@ -282,13 +296,15 @@ namespace Boncuk {
     }
 
     internal sealed class RestFrames {
-        private readonly BitmapSource[] seated, loaf, sleep, stretch, belly;
+        private readonly BitmapSource[] seated, loaf, sleep, stretch, belly, groom, box;
         internal RestFrames(string path, string fixtureRoot = null) {
             seated = Program.LoadFrames(path, "seated-", 2, fixtureRoot);
             loaf = Program.LoadFrames(path, "loaf-", 2, fixtureRoot);
             sleep = Program.LoadFrames(path, "sleep-", 4, fixtureRoot);
             stretch = PoseMotion.Build(Program.LoadFrames(path, "stretch-", 1, fixtureRoot)[0], PetState.Stretch);
             belly = PoseMotion.Build(Program.LoadFrames(path, "belly-", 1, fixtureRoot)[0], PetState.Belly);
+            groom = Program.LoadFrames(path, "groom-", 4, fixtureRoot);
+            box = Program.LoadFrames(path, "box-", 2, fixtureRoot);
         }
         internal bool VerifyMotion(bool requireMotion) { return PoseMotion.Verify(stretch, requireMotion) && PoseMotion.Verify(belly, requireMotion); }
         internal BitmapSource Get(PetState state, int index) {
@@ -298,6 +314,8 @@ namespace Boncuk {
                 case PetState.Sleep: return sleep[index];
                 case PetState.Stretch: return stretch[index];
                 case PetState.Belly: return belly[index];
+                case PetState.Groom: return groom[index];
+                case PetState.Box: return box[index];
                 default: throw new InvalidOperationException("Walking uses separate frames.");
             }
         }

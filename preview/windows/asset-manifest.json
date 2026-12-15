@@ -1,5 +1,5 @@
 {
-  "source": "Boncuk v0.0.8 preview; walk bytes equal accepted v0.0.6",
+  "source": "Original Boncuk v0.0.8 assets plus alpha.7 grooming and box sprites; walk bytes equal accepted v0.0.6",
   "width": 240,
   "height": 176,
   "walkFrameMs": 30,
@@ -38,6 +38,12 @@
     "rest/sleep-01.png": "ca87144e9167291d5c300e22c82b4b67e73b1790",
     "rest/sleep-02.png": "c362fa4808d1681ccbbc0a5e28be2ebc6677356c",
     "rest/sleep-03.png": "ca87144e9167291d5c300e22c82b4b67e73b1790",
-    "rest/stretch-00.png": "f457d2f000628591fbce2c2400171fc5d3b52057"
+    "rest/stretch-00.png": "f457d2f000628591fbce2c2400171fc5d3b52057",
+    "rest/box-00.png": "3007bb3edcdf29c6dbdefd774a456ae9f6269e36",
+    "rest/box-01.png": "fd81635b238bd1dcad5bcecebe29b1e24c13d674",
+    "rest/groom-00.png": "5dcff9e11b01191880d2ae8a0fce8d7eb607b3ed",
+    "rest/groom-01.png": "320753f43be09c86a0c5ba8b7824e488e9db4f4c",
+    "rest/groom-02.png": "cd426c3576f1b08114d6fa1ff97aa2bac5fe87c6",
+    "rest/groom-03.png": "364b972546530733346c3e4316080c8fed2a022d"
   }
 }
