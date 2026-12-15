@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.1.0--alpha.8-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.1.0--alpha.9-orange)](VERSION)
 [![Windows CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -53,6 +53,7 @@ No PowerShell execution-policy changes, AI subscription, API keys or network con
 - The original paw icon is embedded in Boncuk.exe and used in the system tray.
 - Single-file Windows executable with embedded sprites, one running instance per user/session, and reduced polling while paused.
 - Experimental display selection with primary-display fallback; mixed-DPI configurations are not yet verified.
+- Optional fullscreen auto-hide on the selected display (off by default); animation is suspended while hidden. Local diagnostic benchmark and CI resource report.
 - Optional Start with Windows tray controls (off until explicitly enabled), path update, disable and versioned About dialog.
 
 | Platform | Status |

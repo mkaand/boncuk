@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.9
+
+- Generate transition raster frames lazily; reuse a scratch buffer and the last displayed frame. Avoid redundant sprite source assignments. Preserve transition timing and the accepted walk.
+- Add off-by-default fullscreen auto-hide preference, scoped to the selected display. Suspend animation while automatically hidden, with independent manual hide and 500 ms detection polling.
+- Add bounded local asset/transition benchmark and publish CI measurements in benchmark.txt. These are diagnostic workload measurements, not desktop idle or rendering performance.
+- Prepare consolidated Windows physical acceptance checklist. SmartScreen, mixed DPI and visual/performance acceptance remain pending.
+
 ## 0.1.0-alpha.8
 
 - Replace stacked sprite opacity fades with single premultiplied raster transitions; opaque overlap stays opaque, and interrupted transitions start from the visible raster.
