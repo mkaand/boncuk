@@ -71,3 +71,7 @@ Lazy raster transitions retain only the current generated frame, endpoint refere
 ## 0.1.0-alpha.10 candidate
 
 Explicit 60-second process resource sampling with cancel and in-memory read-only report. CPU normalization arithmetic tested; actual desktop resource measurement, GUI and state isolation are NOT TESTED. No automatic reporting or network. Prior CI benchmark is a diagnostic workload only. All physical acceptance and signing blockers remain.
+
+## OP-006 final owner acceptance — 2026-12-16
+
+v0.1.0-alpha.10: 12/12 functional groups PASS by owner report, including subsequent startup confirmation and four 60-second diagnostic samples. SmartScreen warning persists. See [OP-006 baseline](WINDOWS_OP006_BASELINE.md). Performance improvement and trusted signing remain open; new versions require regression acceptance.
