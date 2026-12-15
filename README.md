@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.1.0--alpha.10-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.2.0--alpha.1-orange)](VERSION)
 [![Windows CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -62,7 +62,11 @@ No PowerShell execution-policy changes, AI subscription, API keys or network con
 | Linux | Planned; X11 and Wayland feasibility to be evaluated separately |
 | macOS | Inherited DeskLoaf implementation; Boncuk adaptation pending |
 
-New alpha interactions and transitions still require physical acceptance. See [Windows documentation](preview/windows/README.md) and the [acceptance history](docs/WINDOWS_ACCEPTANCE.md).
+Windows v0.1.0-alpha.10 passed the owner's OP-006 functional acceptance (12/12 groups); new versions require regression acceptance. SmartScreen and performance optimization remain open. See [Windows documentation](preview/windows/README.md) and the [acceptance history](docs/WINDOWS_ACCEPTANCE.md).
+
+## Shared character runtime
+
+The first portable exporter builds a DeskLoaf-compatible core package (seated idle and both walk directions) from accepted Boncuk art, preserving pixels and cadence. It is not yet a Linux/macOS application or a replacement for the Windows loader. See [shared runtime](docs/SHARED_RUNTIME.md).
 
 ## Roadmap
 
