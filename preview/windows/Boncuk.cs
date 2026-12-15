@@ -64,7 +64,7 @@ namespace Boncuk {
                     }
                     if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
                         WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
-                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest()) return 1;
+                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest()) return 1;
                     return 0;
                 }
         }
@@ -380,6 +380,25 @@ namespace Boncuk {
             hideItem.Click += delegate { Dispatcher.BeginInvoke(new Action(ToggleHidden)); };
             menu.Items.Add(hideItem);
             menu.Items.Add("Settings...", null, delegate { Dispatcher.BeginInvoke(new Action(OpenSettings)); });
+            var startup = new Forms.ToolStripMenuItem("Start with Windows");
+            var enableStartup = new Forms.ToolStripMenuItem("Enable for this copy");
+            var disableStartup = new Forms.ToolStripMenuItem("Disable");
+            startup.DropDownItems.Add(enableStartup);
+            startup.DropDownItems.Add(disableStartup);
+            startup.DropDownOpening += delegate {
+                try {
+                    bool enabled = Startup.IsEnabled();
+                    startup.Checked = enabled;
+                    bool current = enabled && Startup.MatchesCurrent();
+                    enableStartup.Text = enabled && !current ? "Update path to this copy" : "Enable for this copy";
+                    enableStartup.Enabled = !current;
+                    disableStartup.Enabled = enabled;
+                } catch (Exception) { enableStartup.Enabled = false; disableStartup.Enabled = false; }
+            };
+            enableStartup.Click += delegate { Dispatcher.BeginInvoke(new Action(() => ChangeStartup(true))); };
+            disableStartup.Click += delegate { Dispatcher.BeginInvoke(new Action(() => ChangeStartup(false))); };
+            menu.Items.Add(startup);
+            menu.Items.Add("About Boncuk", null, delegate { Dispatcher.BeginInvoke(new Action(ShowAbout)); });
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("Quit Boncuk", null, delegate { Dispatcher.BeginInvoke(new Action(Close)); });
             pawIcon = PawIcon.Create();
@@ -415,6 +434,22 @@ namespace Boncuk {
             }
             displayClock.Restart();
             return cachedArea;
+        }
+
+        private void ChangeStartup(bool enabled) {
+            if (enabled && MessageBox.Show("Start this copy of Boncuk when you sign in to Windows? Keep the EXE in a permanent folder. You can disable this at any time from the tray.", "Boncuk Startup", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            try {
+                Startup.SetEnabled(enabled);
+                MessageBox.Show(enabled ? "Startup entry registered for this Windows user. Windows startup policy still applies." : "Boncuk startup entry removed.",
+                    "Boncuk Startup", MessageBoxButton.OK, MessageBoxImage.Information);
+            } catch (Exception ex) {
+                MessageBox.Show("Could not change startup: " + ex.Message, "Boncuk Startup", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private void ShowAbout() {
+            MessageBox.Show("Boncuk v" + VersionInfo.Label + "\nA little purr in every pixel.\n\nDeveloped with ChatGPT, directed by mkaand.\nFork of DeskLoaf by freakme83.\n\nUnsigned alpha preview; MIT source code.\nhttps://github.com/mkaand/boncuk",
+                "About Boncuk", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void OpenSettings() {
