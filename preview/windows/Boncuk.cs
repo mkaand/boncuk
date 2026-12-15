@@ -64,7 +64,7 @@ namespace Boncuk {
                     }
                     if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
                         WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
-                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest() || !PoseMotion.SelfTest() || !rest.VerifyMotion(fixtureRoot == null)) return 1;
+                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !WalkClock.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest() || !PoseMotion.SelfTest() || !rest.VerifyMotion(fixtureRoot == null)) return 1;
                     return 0;
                 }
         }
@@ -156,17 +156,100 @@ namespace Boncuk {
         }
     }
 
-    internal static class Transition {
+    // One premultiplied raster is drawn at a time. Unlike stacking two
+    // translucent images, matching opaque pixels remain opaque.
+    internal sealed class Transition {
         internal const double DurationMs = 180.0;
-        internal static double Opacity(double elapsed) {
-            double t = Math.Max(0, Math.Min(1, elapsed / DurationMs));
+        internal const double WalkSeatMs = 300.0;
+        private readonly BitmapSource[] frames;
+        private readonly double duration;
+        private double elapsed;
+        internal bool Complete { get { return elapsed >= duration; } }
+        internal BitmapSource Current { get { return frames[Math.Min(frames.Length - 1, (int)(elapsed / 30.0))]; } }
+        internal static double Opacity(double t) {
+            t = Math.Max(0, Math.Min(1, t));
             return t * t * (3 - 2 * t);
         }
+        internal static double Duration(PetState from, PetState to) {
+            return (from == PetState.Walk && to == PetState.Seated) ||
+                (from == PetState.Seated && to == PetState.Walk) ? WalkSeatMs : DurationMs;
+        }
+        private static byte[] Pixels(BitmapSource source) {
+            var b = new FormatConvertedBitmap(source, PixelFormats.Pbgra32, null, 0);
+            byte[] pixels = new byte[b.PixelWidth * b.PixelHeight * 4];
+            b.CopyPixels(pixels, b.PixelWidth * 4, 0);
+            return pixels;
+        }
+        internal Transition(BitmapSource from, BitmapSource to, double ms) {
+            if (from.PixelWidth != to.PixelWidth || from.PixelHeight != to.PixelHeight ||
+                (ms != DurationMs && ms != WalkSeatMs)) throw new ArgumentException("Invalid transition");
+            duration = ms;
+            int count = (int)(ms / 30) + 1;
+            frames = new BitmapSource[count];
+            frames[0] = from; frames[count - 1] = to;
+            byte[] a = Pixels(from), b = Pixels(to);
+            for (int i = 1; i < count - 1; i++) {
+                double w = Opacity((double)i / (count - 1));
+                byte[] pixels = new byte[a.Length];
+                for (int j = 0; j < pixels.Length; j++)
+                    pixels[j] = (byte)Math.Round(a[j] + (b[j] - a[j]) * w);
+                var bitmap = BitmapSource.Create(from.PixelWidth, from.PixelHeight, from.DpiX, from.DpiY,
+                    PixelFormats.Pbgra32, null, pixels, from.PixelWidth * 4);
+                bitmap.Freeze(); frames[i] = bitmap;
+            }
+        }
+        internal void Advance(double dt) { elapsed = Math.Min(duration, elapsed + dt); }
         internal static bool SelfTest() {
-            if (Opacity(-1) != 0 || Opacity(DurationMs + 1) != 1 ||
-                Math.Abs(Opacity(DurationMs / 2) - 0.5) > 0.00001) return false;
-            for (int i = 1; i <= 180; i++) if (Opacity(i) < Opacity(i-1)) return false;
-            return true;
+            if (Opacity(-1) != 0 || Opacity(2) != 1 || Opacity(.5) != .5 ||
+                Duration(PetState.Walk, PetState.Seated) != 300 ||
+                Duration(PetState.Seated, PetState.Walk) != 300 ||
+                Duration(PetState.Loaf, PetState.Sleep) != 180) return false;
+            for (int i = 1; i <= 100; i++) if (Opacity(i/100.0) < Opacity((i-1)/100.0)) return false;
+            var a = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Pbgra32, null, new byte[] {10,20,30,255}, 4);
+            var b = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Pbgra32, null, new byte[] {30,40,50,255}, 4);
+            a.Freeze(); b.Freeze();
+            var clip = new Transition(a, b, 180);
+            if (!Object.ReferenceEquals(clip.Current, a) || clip.Complete) return false;
+            clip.Advance(90);
+            byte[] mid = Pixels(clip.Current);
+            if (mid[0] != 20 || mid[1] != 30 || mid[2] != 40 || mid[3] != 255) return false;
+            var interrupted = new Transition(clip.Current, a, 180);
+            if (!Object.ReferenceEquals(interrupted.Current, clip.Current)) return false;
+            clip.Advance(1000);
+            return clip.Complete && Object.ReferenceEquals(clip.Current, b);
+        }
+    }
+
+    // Split elapsed time at every frame boundary; stop precisely on a
+    // completed walk cycle if the behavior selects a new state.
+    internal sealed class WalkClock {
+        internal int Index { get; private set; }
+        private double carry;
+        internal void Reset() { Index = 0; carry = 0; }
+        internal bool Advance(double dt, Behavior behavior, Action step) {
+            while (dt > 0) {
+                double remaining = WalkCadence.Duration(Index) - carry;
+                double slice = Math.Min(dt, remaining);
+                dt -= slice; carry += slice;
+                bool boundary = false;
+                if (carry >= WalkCadence.Duration(Index)) {
+                    carry = 0; Index = (Index + 1) % WalkCadence.FrameCount;
+                    step(); boundary = Index == 0;
+                }
+                if (behavior.Advance(slice, boundary)) { Reset(); return true; }
+            }
+            return false;
+        }
+        internal static bool SelfTest() {
+            var b = new Behavior(42); b.SetMode(PetMode.Demo);
+            var phase = new WalkClock(); int steps = 0;
+            if (phase.Advance(3590, b, () => steps++) || steps != 119 || phase.Index != 23) return false;
+            if (!phase.Advance(100, b, () => steps++) || steps != 120 ||
+                b.State != PetState.Seated || b.Elapsed != 0 || phase.Index != 0) return false;
+            b.Select(PetState.Walk); steps = 0;
+            if (phase.Advance(719, b, () => steps++) || steps != 23 ||
+                phase.Advance(1, b, () => steps++) || steps != 24 || phase.Index != 0) return false;
+            return b.Elapsed == 720;
         }
     }
 
@@ -337,9 +420,11 @@ namespace Boncuk {
         private readonly BitmapSource[] frames;
         private readonly RestFrames rest;
         private readonly Behavior behavior = new Behavior(Environment.TickCount);
-        private readonly Image sprite, previousSprite;
+        private readonly Image sprite;
         private PetState displayedState = PetState.Walk;
-        private double transitionMs = Transition.DurationMs;
+        private Transition transition;
+        private readonly WalkClock walk = new WalkClock();
+        private readonly Action walkStep;
         private readonly ScaleTransform facing = new ScaleTransform(1, 1);
         private readonly DispatcherTimer timer;
         private readonly Stopwatch clock = new Stopwatch();
@@ -354,13 +439,12 @@ namespace Boncuk {
         private double dragOrigin;
         private Forms.ToolStripMenuItem hideItem;
         private int direction = 1;
-        private double animationMs;
-        private int frameIndex;
+        private Rect stepArea;
         private Rect cachedArea;
         private readonly Stopwatch displayClock = new Stopwatch();
 
         internal PetWindow(BitmapSource[] images, RestFrames resting) {
-            frames = images; rest = resting;
+            frames = images; rest = resting; walkStep = StepWalk;
             Title = "Boncuk Preview";
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
@@ -376,12 +460,7 @@ namespace Boncuk {
             sprite = new Image { Source = frames[0], Stretch = Stretch.Fill,
                 RenderTransformOrigin = new Point(.5, .5), RenderTransform = facing };
             RenderOptions.SetBitmapScalingMode(sprite, BitmapScalingMode.NearestNeighbor);
-            previousSprite = new Image { Stretch = Stretch.Fill, RenderTransformOrigin = new Point(.5, .5),
-                RenderTransform = facing, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
-            RenderOptions.SetBitmapScalingMode(previousSprite, BitmapScalingMode.NearestNeighbor);
-            var layers = new Grid();
-            layers.Children.Add(previousSprite); layers.Children.Add(sprite);
-            Content = layers;
+            Content = sprite;
             Rect area = CurrentArea();
             Left = area.Left;
             Top = area.Bottom - Height;
@@ -543,7 +622,7 @@ namespace Boncuk {
             pointerDown = false; dragging = false;
             ReleaseMouseCapture(); clock.Restart();
             if (!wasDrag && !paused && preferences.ClickReaction && behavior.ReactToPet()) {
-                frameIndex = 0; animationMs = 0; ShowPose();
+                walk.Reset(); ShowPose();
             }
             e.Handled = true;
         }
@@ -557,31 +636,39 @@ namespace Boncuk {
         private void RefreshMode() {
             autoItem.Checked = behavior.Mode == PetMode.Auto;
             demoItem.Checked = behavior.Mode == PetMode.Demo;
-            frameIndex = 0; animationMs = 0; clock.Restart();
+            walk.Reset(); clock.Restart();
+            if (paused || hidden) transition = null;
             ShowPose();
         }
         private void ChangeMode(PetMode mode) { behavior.SetMode(mode); RefreshMode(); }
         private void SelectPose(PetState state) { behavior.Select(state); RefreshMode(); }
-        private bool IsTransitioning { get { return transitionMs < Transition.DurationMs; } }
+        private bool IsTransitioning { get { return transition != null; } }
         private void AdvanceTransition(double dt) {
-            transitionMs = Math.Min(Transition.DurationMs, transitionMs + dt);
-            double opacity = Transition.Opacity(transitionMs);
-            sprite.Opacity = opacity; previousSprite.Opacity = 1.0 - opacity;
-            if (!IsTransitioning) { previousSprite.Visibility = Visibility.Collapsed; previousSprite.Source = null; }
+            transition.Advance(dt);
+            sprite.Source = transition.Current;
+            if (transition.Complete) transition = null;
         }
         private void ShowPose() {
-            BitmapSource next = behavior.State == PetState.Walk ? frames[frameIndex] :
+            BitmapSource next = behavior.State == PetState.Walk ? frames[walk.Index] :
                 rest.Get(behavior.State, behavior.RestIndex());
             if (displayedState != behavior.State) {
-                previousSprite.Source = sprite.Source;
-                previousSprite.Visibility = Visibility.Visible;
-                previousSprite.Opacity = 1;
-                sprite.Opacity = 0;
-                transitionMs = 0;
+                // Interrupt from the actual currently displayed raster, not an
+                // obsolete endpoint. Explicit paused/hidden selection snaps.
+                transition = paused || hidden ? null :
+                    new Transition((BitmapSource)sprite.Source, next, Transition.Duration(displayedState, behavior.State));
                 displayedState = behavior.State;
             }
-            if (!Object.ReferenceEquals(sprite.Source, next)) sprite.Source = next;
+            if (transition == null) sprite.Source = next;
+            else sprite.Source = transition.Current;
             UpdateTimerInterval();
+        }
+        private void StepWalk() {
+            double max = Math.Max(stepArea.Left, stepArea.Right - Width);
+            double next = Left + WalkCadence.DistancePerFrame * preferences.Scale * direction;
+            if (next >= max) { next = max; direction = -1; }
+            else if (next <= stepArea.Left) { next = stepArea.Left; direction = 1; }
+            Left = next;
+            facing.ScaleX = direction;
         }
         private void UpdateTimerInterval() {
             // No change to the accepted walking clock. Paused/settings states need
@@ -606,22 +693,11 @@ namespace Boncuk {
             if (IsTransitioning) {
                 AdvanceTransition(dt); ShowPose(); return;
             }
-            bool boundary = false;
             if (behavior.State == PetState.Walk) {
-                animationMs += dt;
-                while (animationMs >= WalkCadence.Duration(frameIndex)) {
-                    animationMs -= WalkCadence.Duration(frameIndex);
-                    double next = Left + WalkCadence.DistancePerFrame * preferences.Scale * direction;
-                    if (next >= max) { next = max; direction = -1; }
-                    else if (next <= area.Left) { next = area.Left; direction = 1; }
-                    Left = next;
-                    facing.ScaleX = direction;
-                    frameIndex = (frameIndex + 1) % frames.Length;
-                    boundary |= frameIndex == 0;
-                }
-            }
-            if (behavior.Advance(dt, boundary)) {
-                animationMs = 0; frameIndex = 0;
+                stepArea = area;
+                walk.Advance(dt, behavior, walkStep);
+            } else if (behavior.Advance(dt, false)) {
+                walk.Reset();
             }
             ShowPose();
         }
