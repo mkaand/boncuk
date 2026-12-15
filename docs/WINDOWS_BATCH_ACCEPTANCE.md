@@ -1,6 +1,6 @@
 # Windows batch acceptance (alpha.10)
 
-Status: NOT TESTED. Run on the owner's Windows 11 desktop when available; do not equate CI with physical acceptance. Earlier owner-approved baseline: v0.0.6 walk and paw icon.
+Status: OWNER ACCEPTED, OP-006, 2026-12-16. All 12 groups passed by owner report. A01 SmartScreen warning persists (unsigned preview). A10 startup confirmed separately. A11 all four measurements completed. See [accepted baseline](WINDOWS_OP006_BASELINE.md). Group acceptance does not independently establish each monitor/DPI combination or verify the owner's exact hash-check procedure.
 
 | ID | Check | Expected |
 | --- | --- | --- |
