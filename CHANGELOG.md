@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-alpha.1
+
+- Record owner-reported OP-006 Windows functional acceptance and physical performance baseline for v0.1.0-alpha.10.
+- Export accepted Boncuk core sprites into the existing DeskLoaf runtime contract, with hash and pixel verification, both walking directions and exact clip timing.
+- Add independent Linux-hosted package validation CI. Windows runtime code and embedded sprites remain unchanged; native portable loaders, extended clips and Linux/macOS apps remain pending.
+
 ## 0.1.0-alpha.10
 
 - Add opt-in 60-second live process resource sampling, cancel control and in-memory report accessible from the tray. CPU usage is normalized by logical processor count; working set and private memory ranges are sampled once per second. Sampled state changes are recorded, not inferred between samples.
