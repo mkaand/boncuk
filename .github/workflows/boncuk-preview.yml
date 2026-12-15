@@ -30,7 +30,7 @@ jobs:
           namespace Boncuk { internal static class VersionInfo { internal const string Label = "$version"; } }
           "@
           $code | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'BoncukVersion.cs') -Encoding UTF8
-      - name: Compile native Windows EXE
+      - name: Compile native single-file Windows EXE
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
@@ -50,17 +50,31 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Icon builder compilation failed' }
           $p = Start-Process -FilePath $bootstrap -ArgumentList @('--export-icon', ('"' + $icon + '"')) -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path $icon)) { throw 'Paw icon export failed' }
-          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") ("/win32icon:$icon") @refs $source $pref $versionSource
+          $src = Join-Path $PWD 'preview/windows'
+          $manifest = Get-Content (Join-Path $src 'asset-manifest.json') -Raw | ConvertFrom-Json
+          if (@($manifest.gitBlobSha1.PSObject.Properties).Count -ne 34) { throw 'Unexpected asset manifest count' }
+          $resources = @()
+          foreach ($entry in $manifest.gitBlobSha1.PSObject.Properties) {
+            if ($entry.Name -notmatch '^(frames/[0-9]{2}|rest/(seated|loaf|sleep|stretch|belly)-[0-9]{2})[.]png$') { throw 'Unexpected asset path' }
+            $file = Join-Path $src $entry.Name
+            $hash = (& git hash-object --no-filters -- $file).Trim()
+            if ($LASTEXITCODE -ne 0 -or $hash -ne $entry.Value) { throw "Asset mismatch: $($entry.Name)" }
+            $resources += "/resource:$file,Boncuk.Sprite.$($entry.Name)"
+          }
+          $resources += "/resource:$((Resolve-Path LICENSE).Path),Boncuk.License"
+          $resources += "/resource:$((Resolve-Path 'preview/windows/asset-manifest.json').Path),Boncuk.AssetManifest"
+          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") ("/win32icon:$icon") @refs @resources $source $pref $versionSource
           if ($LASTEXITCODE -ne 0) { throw 'C# compilation failed' }
           $expected = (Get-Content VERSION -Raw).Trim()
           $product = (Get-Item (Join-Path $out 'Boncuk.exe')).VersionInfo.ProductVersion
           if ($product -ne $expected) { throw "EXE version mismatch: $product" }
-      - name: Test assets, behavior engine and regression invariants
+      - name: Test fixture loader and runtime invariants
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           Add-Type -AssemblyName System.Drawing
-          $dir = Join-Path $PWD 'dist/frames'
+          $fixture = Join-Path $env:RUNNER_TEMP 'BoncukFixtures'
+          $dir = Join-Path $fixture 'frames'
           New-Item -ItemType Directory -Path $dir -Force | Out-Null
           0..23 | ForEach-Object {
             $bitmap = New-Object System.Drawing.Bitmap(240,176)
@@ -69,46 +83,49 @@ jobs:
               $bitmap.Save((Join-Path $dir ('{0:D2}.png' -f $_)),[System.Drawing.Imaging.ImageFormat]::Png)
             } finally { $bitmap.Dispose() }
           }
-          $rest = Join-Path $PWD 'dist/rest'
+          $rest = Join-Path $fixture 'rest'
           New-Item -ItemType Directory -Path $rest -Force | Out-Null
           $names = @('seated-00','seated-01','loaf-00','loaf-01','sleep-00','sleep-01','sleep-02','sleep-03','stretch-00','belly-00')
           foreach ($name in $names) { Copy-Item (Join-Path $dir '00.png') (Join-Path $rest "$name.png") }
-          $exe = Join-Path $PWD 'dist/Boncuk.exe'
-          $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
-          if ($p.ExitCode -ne 0) { throw 'Valid fixture rejected' }
-          $p = Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru -Wait
-          if ($p.ExitCode -ne 0) { throw 'Runtime, transition or preference self-test failed' }
+          $exe = Join-Path $env:RUNNER_TEMP 'BoncukIconBuilder.exe'
+          function Test-Fixture([string]$mode, [int]$expected) {
+            $p = Start-Process -FilePath $exe -ArgumentList @($mode,'--fixture-dir',('"' + $fixture + '"')) -PassThru -Wait
+            if ($p.ExitCode -ne $expected) { throw "Fixture test failed: $mode expected $expected got $($p.ExitCode)" }
+          }
+          Test-Fixture '--validate' 0
+          Test-Fixture '--self-test' 0
           Remove-Item (Join-Path $rest 'sleep-03.png')
-          $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
-          if ($p.ExitCode -ne 1) { throw 'Missing rest frame was not rejected' }
+          Test-Fixture '--validate' 1
           Copy-Item (Join-Path $dir '00.png') (Join-Path $rest 'sleep-03.png')
           Remove-Item (Join-Path $dir '23.png')
-          $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
-          if ($p.ExitCode -ne 1) { throw 'Missing frame was not rejected' }
+          Test-Fixture '--validate' 1
           $bitmap = New-Object System.Drawing.Bitmap(10,10)
           try { $bitmap.Save((Join-Path $dir '23.png'),[System.Drawing.Imaging.ImageFormat]::Png) } finally { $bitmap.Dispose() }
-          $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
-          if ($p.ExitCode -ne 1) { throw 'Invalid dimensions were not rejected' }
-          Remove-Item $dir,$rest -Recurse -Force
-      - name: Verify and stage published Boncuk sprites
+          Test-Fixture '--validate' 1
+          Remove-Item $fixture -Recurse -Force
+      - name: Verify embedded assets and standalone execution
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           $src = Join-Path $PWD 'preview/windows'
           $manifest = Get-Content (Join-Path $src 'asset-manifest.json') -Raw | ConvertFrom-Json
-          if (@($manifest.gitBlobSha1.PSObject.Properties).Count -ne 34) { throw 'Unexpected asset manifest count' }
-          foreach ($entry in $manifest.gitBlobSha1.PSObject.Properties) {
-            if ($entry.Name -notmatch '^(frames/[0-9]{2}|rest/(seated|loaf|sleep|stretch|belly)-[0-9]{2})[.]png$') { throw 'Unexpected asset path' }
-            $file = Join-Path $src $entry.Name
-            $hash = (& git hash-object --no-filters -- $file).Trim()
-            if ($LASTEXITCODE -ne 0 -or $hash -ne $entry.Value) { throw "Asset mismatch: $($entry.Name)" }
-            $target = Join-Path (Join-Path $PWD 'dist') $entry.Name
-            New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null
-            Copy-Item -LiteralPath $file -Destination $target
-          }
           $exe = Join-Path $PWD 'dist/Boncuk.exe'
-          $p = Start-Process -FilePath $exe -ArgumentList '--validate' -PassThru -Wait
-          if ($p.ExitCode -ne 0) { throw 'Real Boncuk assets failed native validation' }
+          $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($exe))
+          $names = @($assembly.GetManifestResourceNames() | Where-Object { $_.StartsWith('Boncuk.Sprite.') })
+          if ($names.Count -ne 34) { throw 'Embedded sprite count mismatch' }
+          foreach ($entry in $manifest.gitBlobSha1.PSObject.Properties) {
+            $stream = $assembly.GetManifestResourceStream("Boncuk.Sprite.$($entry.Name)")
+            if ($null -eq $stream) { throw "Missing resource $($entry.Name)" }
+            try { $actual = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash } finally { $stream.Dispose() }
+            $expected = (Get-FileHash -LiteralPath (Join-Path $src $entry.Name) -Algorithm SHA256).Hash
+            if ($actual -ne $expected) { throw "Embedded bytes differ: $($entry.Name)" }
+          }
+          if ($assembly.GetManifestResourceNames() -notcontains 'Boncuk.License') { throw 'Embedded license missing' }
+          if (@(Get-ChildItem (Join-Path $PWD 'dist') -Force).Count -ne 1) { throw 'Expected standalone EXE only' }
+          foreach ($mode in @('--validate','--self-test')) {
+            $p = Start-Process -FilePath $exe -ArgumentList $mode -WorkingDirectory (Join-Path $PWD 'dist') -PassThru -Wait
+            if ($p.ExitCode -ne 0) { throw "Standalone test failed: $mode" }
+          }
           Copy-Item (Join-Path $src 'asset-manifest.json') (Join-Path $PWD 'dist/asset-manifest.json')
           Copy-Item VERSION,LICENSE (Join-Path $PWD 'dist')
           Copy-Item (Join-Path $src 'README.md') (Join-Path $PWD 'dist/README.md')
