@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.3
+
+- Embed all 34 verified Boncuk sprites, asset manifest and code license into one portable executable. No runtime asset directories required.
+- Add per-user/session single-instance protection and mutex lifecycle tests.
+- Reduce paused/settings polling to 4 Hz and avoid redundant positioning updates; hidden timer remains stopped. Actual CPU/RAM gains not yet measured.
+- Preserve accepted walking timing and original sprite bytes. No new artwork, automatic startup or multi-monitor changes in this increment.
+
 ## 0.1.0-alpha.2
 
 - Added Settings with persistent size (75–150%), activity, appearance, always-on-top and click reaction preferences.
