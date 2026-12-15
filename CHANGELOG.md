@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.10
+
+- Add opt-in 60-second live process resource sampling, cancel control and in-memory report accessible from the tray. CPU usage is normalized by logical processor count; working set and private memory ranges are sampled once per second. Sampled state changes are recorded, not inferred between samples.
+- No automatic monitoring, uploads, files or clipboard writes. The measurement includes its own overhead and does not isolate GPU usage.
+- Preserve all 40 original PNGs and the accepted walking cadence. Physical desktop acceptance and trusted signing remain pending.
+
 ## 0.1.0-alpha.9
 
 - Generate transition raster frames lazily; reuse a scratch buffer and the last displayed frame. Avoid redundant sprite source assignments. Preserve transition timing and the accepted walk.
