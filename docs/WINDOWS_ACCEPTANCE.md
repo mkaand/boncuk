@@ -67,3 +67,7 @@ Single-raster premultiplied blending replaces stacked translucent sprites; tests
 ## 0.1.0-alpha.9 candidate
 
 Lazy raster transitions retain only the current generated frame, endpoint references and three pixel buffers, avoiding precomputation of skipped frames. Tests verify repeated-frame identity and prior-frame immutability. Fullscreen hide is an explicit persisted opt-in; geometry tests cover negative coordinates and ordinary work-area windows. CI runs a bounded asset/transition diagnostic benchmark. Real foreground detection, desktop performance, mixed DPI and other physical acceptance remain NOT TESTED. See WINDOWS_BATCH_ACCEPTANCE.md.
+
+## 0.1.0-alpha.10 candidate
+
+Explicit 60-second process resource sampling with cancel and in-memory read-only report. CPU normalization arithmetic tested; actual desktop resource measurement, GUI and state isolation are NOT TESTED. No automatic reporting or network. Prior CI benchmark is a diagnostic workload only. All physical acceptance and signing blockers remain.

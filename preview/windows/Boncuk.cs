@@ -65,7 +65,7 @@ namespace Boncuk {
                     }
                     if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
                         WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
-                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !WalkClock.SelfTest() || !Fullscreen.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest() || !PoseMotion.SelfTest() || !rest.VerifyMotion(fixtureRoot == null)) return 1;
+                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !WalkClock.SelfTest() || !Fullscreen.SelfTest() || !RuntimeSample.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest() || !PoseMotion.SelfTest() || !rest.VerifyMotion(fixtureRoot == null)) return 1;
                     return 0;
                 }
         }
@@ -442,7 +442,10 @@ namespace Boncuk {
         private readonly WalkClock walk = new WalkClock();
         private readonly Action walkStep;
         private readonly ScaleTransform facing = new ScaleTransform(1, 1);
-        private readonly DispatcherTimer timer, fullscreenTimer;
+        private readonly DispatcherTimer timer, fullscreenTimer, sampleTimer;
+        private RuntimeSample sample;
+        private string lastReport;
+        private readonly Forms.ToolStripMenuItem measureItem, cancelMeasureItem, reportItem;
         private readonly Stopwatch clock = new Stopwatch();
         private readonly Forms.NotifyIcon tray;
         private readonly Drawing.Icon pawIcon;
@@ -519,6 +522,17 @@ namespace Boncuk {
             enableStartup.Click += delegate { Dispatcher.BeginInvoke(new Action(() => ChangeStartup(true))); };
             disableStartup.Click += delegate { Dispatcher.BeginInvoke(new Action(() => ChangeStartup(false))); };
             menu.Items.Add(startup);
+            var diagnostics = new Forms.ToolStripMenuItem("Diagnostics");
+            measureItem = new Forms.ToolStripMenuItem("Measure resources (60 seconds)");
+            cancelMeasureItem = new Forms.ToolStripMenuItem("Cancel measurement") { Enabled = false };
+            reportItem = new Forms.ToolStripMenuItem("View last report") { Enabled = false };
+            measureItem.Click += delegate { Dispatcher.BeginInvoke(new Action(StartMeasurement)); };
+            cancelMeasureItem.Click += delegate { Dispatcher.BeginInvoke(new Action(StopMeasurement)); };
+            reportItem.Click += delegate { Dispatcher.BeginInvoke(new Action(ViewMeasurement)); };
+            diagnostics.DropDownItems.Add(measureItem);
+            diagnostics.DropDownItems.Add(cancelMeasureItem);
+            diagnostics.DropDownItems.Add(reportItem);
+            menu.Items.Add(diagnostics);
             menu.Items.Add("About Boncuk", null, delegate { Dispatcher.BeginInvoke(new Action(ShowAbout)); });
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("Quit Boncuk", null, delegate { Dispatcher.BeginInvoke(new Action(Close)); });
@@ -535,8 +549,10 @@ namespace Boncuk {
             timer.Tick += Tick;
             fullscreenTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
             fullscreenTimer.Tick += delegate { CheckFullscreen(); };
+            sampleTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+            sampleTimer.Tick += delegate { SampleTick(); };
             Loaded += delegate { displayClock.Reset(); Rect selected = CurrentArea(); Left = selected.Left; Top = selected.Bottom - Height; clock.Restart(); timer.Start(); UpdateFullscreenPolling(); };
-            Closed += delegate { timer.Stop(); fullscreenTimer.Stop(); tray.Visible = false; tray.Dispose(); menu.Dispose(); pawIcon.Dispose(); };
+            Closed += delegate { StopMeasurement(); timer.Stop(); fullscreenTimer.Stop(); tray.Visible = false; tray.Dispose(); menu.Dispose(); pawIcon.Dispose(); };
         }
 
         // WPF's system-DPI transform is used consistently with WinForms
@@ -570,6 +586,56 @@ namespace Boncuk {
             }
         }
 
+        private string SampleState() {
+            if (hidden) return "ManualHidden";
+            if (autoHidden) return "FullscreenHidden";
+            if (settingsOpen) return "Settings";
+            if (paused) return "Paused";
+            if (pointerDown) return "PointerInteraction";
+            return IsTransitioning ? "Transition" : behavior.State.ToString();
+        }
+        private void StartMeasurement() {
+            if (sample != null) return;
+            try {
+                sample = new RuntimeSample(SampleState());
+                measureItem.Text = "Measuring resources...";
+                measureItem.Enabled = false; cancelMeasureItem.Enabled = true;
+                sampleTimer.Start();
+            } catch (Exception ex) {
+                MessageBox.Show("Could not start measurement: " + ex.Message, "Boncuk Diagnostics");
+            }
+        }
+        private void StopMeasurement() {
+            sampleTimer.Stop();
+            if (sample != null) { sample.Dispose(); sample = null; }
+            measureItem.Text = "Measure resources (60 seconds)";
+            measureItem.Enabled = true; cancelMeasureItem.Enabled = false;
+        }
+        private void SampleTick() {
+            if (sample == null) return;
+            try {
+                sample.Capture(SampleState());
+                if (sample.ElapsedSeconds >= 60) {
+                    lastReport = sample.Report(); reportItem.Enabled = true;
+                    StopMeasurement();
+                } else {
+                    measureItem.Text = "Measuring (" + Math.Ceiling(60 - sample.ElapsedSeconds) + " s left)";
+                }
+            } catch (Exception ex) {
+                StopMeasurement();
+                lastReport = "Measurement failed: " + ex.GetType().Name;
+                reportItem.Enabled = true;
+            }
+        }
+        private void ViewMeasurement() {
+            if (lastReport == null) return;
+            var window = new Window { Title = "Boncuk Diagnostics", Width = 500, Height = 390,
+                WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            window.Content = new TextBox { Text = lastReport, IsReadOnly = true, TextWrapping = TextWrapping.Wrap,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(12),
+                FontFamily = new FontFamily("Consolas") };
+            window.ShowDialog();
+        }
         private void ShowAbout() {
             MessageBox.Show("Boncuk v" + VersionInfo.Label + "\nA little purr in every pixel.\n\nDeveloped with ChatGPT, directed by mkaand.\nFork of DeskLoaf by freakme83.\n\nUnsigned alpha preview; MIT source code.\nhttps://github.com/mkaand/boncuk",
                 "About Boncuk", MessageBoxButton.OK, MessageBoxImage.Information);
