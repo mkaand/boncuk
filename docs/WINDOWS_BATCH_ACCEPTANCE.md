@@ -1,4 +1,4 @@
-# Windows batch acceptance (alpha.9)
+# Windows batch acceptance (alpha.10)
 
 Status: NOT TESTED. Run on the owner's Windows 11 desktop when available; do not equate CI with physical acceptance. Earlier owner-approved baseline: v0.0.6 walk and paw icon.
 
@@ -14,7 +14,7 @@ Status: NOT TESTED. Run on the owner's Windows 11 desktop when available; do not
 | A08 | Select second screen, disconnect/reconnect | Primary fallback; note each display DPI and any clipping |
 | A09 | Enable fullscreen hide; fullscreen video/game then exit | Pet hides and restores, manual hide is preserved; disable option restores baseline |
 | A10 | Optional startup | With explicit opt-in and a permanent EXE path, sign-in launches pet; disable removes only Boncuk entry |
-| A11 | Resource measurements | Record CPU and working set/private bytes for walking, sleep, paused and hidden, each over at least 60 seconds |
+| A11 | Resource measurements | Use Tray > Diagnostics > Measure resources (60 seconds), then View last report for manual Walk, Sleep, Paused and Hidden; record CPU and memory ranges, ensure sampled state did not change |
 | A12 | Quit | Tray disappears; process exits |
 
 Report PASS / PARTIAL / FAIL / NOT TESTED per ID. Do not modify antivirus or SmartScreen policy. No paid signing or public stable release is part of this test. CI benchmark.txt measures loading and raster transitions, not desktop CPU usage. Physical thresholds are to be agreed after collecting a baseline.
