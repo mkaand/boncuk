@@ -64,9 +64,27 @@ namespace Boncuk {
                     }
                     if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
                         WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
-                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !Preferences.SelfTest()) return 1;
+                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest()) return 1;
                     return 0;
                 }
+        }
+
+        private static bool InstanceSelfTest() {
+            string name = @"Local\Boncuk.Test." + Guid.NewGuid().ToString("N");
+            bool first, second;
+            using (var owner = new Mutex(true, name, out first)) {
+                if (!first) return false;
+                try {
+                    using (var other = new Mutex(true, name, out second)) {
+                        if (second) { other.ReleaseMutex(); return false; }
+                    }
+                } finally { owner.ReleaseMutex(); }
+            }
+            using (var reopened = new Mutex(true, name, out first)) {
+                if (!first) return false;
+                reopened.ReleaseMutex();
+            }
+            return true;
         }
 
         internal static BitmapSource[] LoadFrames(string path, string prefix, int count, string fixtureRoot = null) {
