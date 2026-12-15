@@ -1,0 +1,24 @@
+# Code signing policy
+
+Status: **unsigned alpha previews; trusted Authenticode signing not yet configured**.
+
+Boncuk is built from its public GitHub source on Windows CI. Each preview includes the executable's SHA-256 and a build-info record with the source commit, workflow run and actual Authenticode status. A checksum is an integrity check, not a certificate or a guarantee of safety. Download from the project's own CI or future official releases.
+
+Windows SmartScreen may warn about a new or unsigned application. A trusted signature helps establish publisher reputation but does not guarantee that every newly built file avoids the warning. Do not disable SmartScreen or Defender, remove download provenance, or install an untrusted root certificate to run Boncuk.
+
+## Signing path
+
+- Investigate SignPath Foundation free OSS signing: https://signpath.org/terms . No provider approval or certificate has been obtained. Eligibility is uncertain: new project reputation, fork rules, existing release requirement, and licensing of original and inherited art must be reviewed. Boncuk's independent Windows implementation is the proposed signing scope; do not include Yoko or upstream binaries.
+- Microsoft Store MSIX is an alternative distribution route; Microsoft signs approved Store MSIX submissions. An independently distributed EXE requires its own trusted signing arrangement.
+- Microsoft Artifact Signing public-trust individual eligibility is geographically limited; see https://learn.microsoft.com/azure/artifact-signing/quickstart .
+- No paid certificate purchase, external account registration, or artwork relicensing without owner approval.
+
+## Release gate
+
+Before publishing a signed release: obtain an approved publisher identity, configure a trusted signing service with restricted credentials outside the repository, require human approval of signing requests, verify Authenticode validity and timestamp, and regenerate SHA-256 after signing. Never label an unsigned alpha as signed. No certificate private key or secret in public Git or artifacts.
+
+Project direction and future signing approval: repository owner mkaand. ChatGPT assists development; it is not the certificate publisher. Provider-specific roles and MFA compliance must be confirmed before enrollment.
+
+Boncuk runtime does not transmit user data; preferences remain local. See the repository README for asset rights and upstream attribution.
+
+Microsoft reference: https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation .
