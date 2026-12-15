@@ -55,3 +55,7 @@ Explicit opt-in per-user startup and About dialog. Isolated registry tests verif
 ## 0.1.0-alpha.6 candidate
 
 Two generated 12-frame clips: stretch (150 ms per frame, one cycle then original pose) and belly-up paw motion (125 ms per frame, loop). 34 original embedded PNGs unchanged, 22 additional derived frames generated and frozen at load. CI tests clip indexing, real-art pixel changes, exact ground-row preservation, and prior runtime invariants. These are local deformations rather than full anatomical stretch entry/exit or rolling. Physical visual acceptance, performance and SmartScreen remain NOT TESTED/PENDING.
+
+## 0.1.0-alpha.7 candidate
+
+Adds four generated grooming pose PNGs and two cardboard box composites (240×176, ground-aligned), preserving all prior PNGs. CI checks 40 embedded source sprites, both new state loops, deterministic eight-state simulation and prior regressions. Box entry/exit and physical visual acceptance remain pending; unsigned.
