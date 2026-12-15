@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Linq;
+using Forms = System.Windows.Forms;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -16,6 +18,7 @@ namespace Boncuk {
         internal Appearance Theme = Appearance.System;
         internal bool AlwaysOnTop = true;
         internal bool ClickReaction = true;
+        internal string Monitor = "Primary";
         internal static readonly int[] Sizes = {75, 100, 125, 150};
         internal double Scale { get { return Size / 100.0; } }
         internal Preferences Copy() { return (Preferences)MemberwiseClone(); }
@@ -46,6 +49,7 @@ namespace Boncuk {
                         else if (value == "Light") p.Theme = Appearance.Light;
                         else if (value == "Dark") p.Theme = Appearance.Dark;
                         break;
+                    case "monitor": if (value == "Primary" || (value.Length <= 100 && value.StartsWith(@"\\.\DISPLAY", StringComparison.OrdinalIgnoreCase) && value.All(ch => !Char.IsControl(ch)))) p.Monitor = value; break;
                     case "topmost": if (Boolean.TryParse(value, out flag)) p.AlwaysOnTop = flag; break;
                     case "clickReaction": if (Boolean.TryParse(value, out flag)) p.ClickReaction = flag; break;
                 }
@@ -67,7 +71,7 @@ namespace Boncuk {
             try {
                 File.WriteAllLines(temp, new[] {"size=" + Size.ToString(CultureInfo.InvariantCulture),
                     "activity=" + ActivityLevel, "theme=" + Theme, "topmost=" + AlwaysOnTop,
-                    "clickReaction=" + ClickReaction});
+                    "clickReaction=" + ClickReaction, "monitor=" + Monitor});
                 if (File.Exists(path)) File.Replace(temp, path, null);
                 else File.Move(temp, path);
             } finally { if (File.Exists(temp)) File.Delete(temp); }
@@ -81,9 +85,9 @@ namespace Boncuk {
         }
 
         internal static bool SelfTest() {
-            var p = Parse(new[] {"size=125", "activity=Active", "theme=Dark", "topmost=False", "clickReaction=false"});
+            var p = Parse(new[] {"size=125", "activity=Active", "theme=Dark", "topmost=False", "clickReaction=false", @"monitor=\\.\DISPLAY2"});
             if (p.Size != 125 || p.ActivityLevel != Activity.Active || p.Theme != Appearance.Dark ||
-                p.AlwaysOnTop || p.ClickReaction || Math.Abs(p.Scale * WalkCadence.DistancePerFrame - 2.5) > .0001) return false;
+                p.AlwaysOnTop || p.ClickReaction || p.Monitor != @"\\.\DISPLAY2" || Math.Abs(p.Scale * WalkCadence.DistancePerFrame - 2.5) > .0001) return false;
             var bad = Parse(new[] {"size=999", "activity=42", "theme=bad", "topmost=bad"});
             if (bad.Size != 100 || bad.ActivityLevel != Activity.Normal || bad.Theme != Appearance.System || !bad.AlwaysOnTop) return false;
             if (ActivityMultiplier(Activity.Calm, PetState.Walk) >= 1 ||
@@ -94,7 +98,7 @@ namespace Boncuk {
                 if (Load(path).Size != 100) return false;
                 p.Save(path);
                 var q = Load(path);
-                if (q.Size != 125 || q.Theme != Appearance.Dark || q.ClickReaction) return false;
+                if (q.Size != 125 || q.Theme != Appearance.Dark || q.ClickReaction || q.Monitor != p.Monitor) return false;
                 q.Size = 75; q.Save(path);
                 return Load(path).Size == 75;
             } finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
@@ -102,7 +106,8 @@ namespace Boncuk {
     }
 
     internal sealed class SettingsWindow : Window {
-        private readonly ComboBox size, activity, theme;
+        private readonly ComboBox size, activity, theme, monitor;
+        private readonly string[] monitorIds;
         private readonly CheckBox topmost, reaction;
         private readonly StackPanel panel;
         private readonly TextBlock note;
@@ -120,19 +125,23 @@ namespace Boncuk {
             size = Choice("Size", new[] {"75%", "100%", "125%", "150%"}, Array.IndexOf(Preferences.Sizes, current.Size));
             activity = Choice("Activity", Enum.GetNames(typeof(Activity)), (int)current.ActivityLevel);
             theme = Choice("Appearance", Enum.GetNames(typeof(Appearance)), (int)current.Theme);
+            var screens = Forms.Screen.AllScreens;
+            monitorIds = new[] {"Primary"}.Concat(screens.Select(s => s.DeviceName)).ToArray();
+            string[] labels = new[] {"Primary display (automatic)"}.Concat(screens.Select(s => s.DeviceName + " (" + s.Bounds.Width + " x " + s.Bounds.Height + ")")).ToArray();
+            monitor = Choice("Display", labels, Array.IndexOf(monitorIds, current.Monitor));
             topmost = new CheckBox { Content = "Keep Boncuk above other windows", IsChecked = current.AlwaysOnTop, Margin = new Thickness(0,12,0,8) };
             reaction = new CheckBox { Content = "React when clicked", IsChecked = current.ClickReaction, Margin = new Thickness(0,0,0,12) };
             panel.Children.Add(topmost); panel.Children.Add(reaction);
-            note = new TextBlock { Text = "Activity changes walk/rest duration, not the accepted gait speed. Appearance affects this window only.", TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0,0,0,18) };
+            note = new TextBlock { Text = "Activity changes walk/rest duration, not the accepted gait speed. Appearance affects this window only. Display selection is experimental; mixed-DPI displays are not yet verified.", TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0,0,0,18) };
             panel.Children.Add(note);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             var reset = new Button { Content = "Defaults", Padding = new Thickness(12,6,12,6), Margin = new Thickness(0,0,8,0) };
-            reset.Click += delegate { size.SelectedIndex = 1; activity.SelectedIndex = 1; theme.SelectedIndex = 0; topmost.IsChecked = true; reaction.IsChecked = true; };
+            reset.Click += delegate { size.SelectedIndex = 1; activity.SelectedIndex = 1; theme.SelectedIndex = 0; monitor.SelectedIndex = 0; topmost.IsChecked = true; reaction.IsChecked = true; };
             var cancel = new Button { Content = "Cancel", IsCancel = true, Padding = new Thickness(12,6,12,6), Margin = new Thickness(0,0,8,0) };
             var save = new Button { Content = "Save", IsDefault = true, Padding = new Thickness(16,6,16,6) };
             save.Click += delegate {
                 Result = new Preferences { Size = Preferences.Sizes[size.SelectedIndex], ActivityLevel = (Activity)activity.SelectedIndex,
-                    Theme = (Appearance)theme.SelectedIndex, AlwaysOnTop = topmost.IsChecked == true, ClickReaction = reaction.IsChecked == true };
+                    Theme = (Appearance)theme.SelectedIndex, Monitor = monitorIds[monitor.SelectedIndex], AlwaysOnTop = topmost.IsChecked == true, ClickReaction = reaction.IsChecked == true };
                 DialogResult = true;
             };
             buttons.Children.Add(reset); buttons.Children.Add(cancel); buttons.Children.Add(save); panel.Children.Add(buttons);
