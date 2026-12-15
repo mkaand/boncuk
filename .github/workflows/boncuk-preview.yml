@@ -49,10 +49,11 @@ jobs:
           $pref = (Resolve-Path 'preview/windows/Preferences.cs').Path
           $startup = (Resolve-Path 'preview/windows/Startup.cs').Path
           $motion = (Resolve-Path 'preview/windows/PoseMotion.cs').Path
+          $diag = (Resolve-Path 'preview/windows/RuntimeDiagnostics.cs').Path
           $versionSource = Join-Path $env:RUNNER_TEMP 'BoncukVersion.cs'
           $bootstrap = Join-Path $env:RUNNER_TEMP 'BoncukIconBuilder.exe'
           $icon = Join-Path $env:RUNNER_TEMP 'Boncuk.ico'
-          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$bootstrap") @refs $source $pref $startup $motion $versionSource
+          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$bootstrap") @refs $source $pref $startup $motion $diag $versionSource
           if ($LASTEXITCODE -ne 0) { throw 'Icon builder compilation failed' }
           $p = Start-Process -FilePath $bootstrap -ArgumentList @('--export-icon', ('"' + $icon + '"')) -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path $icon)) { throw 'Paw icon export failed' }
@@ -69,7 +70,7 @@ jobs:
           }
           $resources += "/resource:$((Resolve-Path LICENSE).Path),Boncuk.License"
           $resources += "/resource:$((Resolve-Path 'preview/windows/asset-manifest.json').Path),Boncuk.AssetManifest"
-          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") ("/win32icon:$icon") @refs @resources $source $pref $startup $motion $versionSource
+          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") ("/win32icon:$icon") @refs @resources $source $pref $startup $motion $diag $versionSource
           if ($LASTEXITCODE -ne 0) { throw 'C# compilation failed' }
           $expected = (Get-Content VERSION -Raw).Trim()
           $product = (Get-Item (Join-Path $out 'Boncuk.exe')).VersionInfo.ProductVersion
@@ -135,6 +136,21 @@ jobs:
           Copy-Item (Join-Path $src 'asset-manifest.json') (Join-Path $PWD 'dist/asset-manifest.json')
           Copy-Item VERSION,LICENSE (Join-Path $PWD 'dist')
           Copy-Item (Join-Path $src 'README.md') (Join-Path $PWD 'dist/README.md')
+      - name: Measure local diagnostic workload
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Join-Path $PWD 'dist/Boncuk.exe'
+          $report = Join-Path $PWD 'dist/benchmark.txt'
+          $p = Start-Process -FilePath $exe -ArgumentList @('--benchmark', ('"' + $report + '"')) -PassThru -Wait
+          if ($p.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Benchmark failed' }
+          $values = Get-Content $report | ConvertFrom-StringData
+          if ($values.version -ne (Get-Content VERSION -Raw).Trim()) { throw 'Benchmark version mismatch' }
+          foreach ($key in @('asset_load_ms','transition_20_ms','process_cpu_ms','working_set_bytes','private_bytes')) {
+            $number = [double]::Parse($values[$key], [Globalization.CultureInfo]::InvariantCulture)
+            if ([double]::IsNaN($number) -or [double]::IsInfinity($number) -or $number -lt 0) { throw "Invalid metric: $key" }
+          }
+          Get-Content $report
       - name: Record executable integrity and Authenticode status
         shell: powershell
         run: |
