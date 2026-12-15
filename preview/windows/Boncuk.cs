@@ -24,6 +24,7 @@ namespace Boncuk {
                     using (var stream = File.Create(args[1])) icon.Save(stream);
                     return 0;
                 }
+                if (args.Length == 2 && args[0] == "--benchmark") return Benchmark.Run(Path.GetFullPath(args[1]));
                 bool diagnostic = args.Contains("--validate") || args.Contains("--self-test");
                 string fixtureRoot = null;
                 if (args.Length == 3 && diagnostic && args[1] == "--fixture-dir") fixtureRoot = Path.GetFullPath(args[2]);
@@ -47,7 +48,7 @@ namespace Boncuk {
                     } finally { instance.ReleaseMutex(); }
                 }
             } catch (Exception ex) {
-                if (!args.Contains("--validate") && !args.Contains("--self-test") && !args.Contains("--export-icon")) MessageBox.Show(ex.Message, "Boncuk", MessageBoxButton.OK, MessageBoxImage.Error);
+                if (!args.Contains("--validate") && !args.Contains("--self-test") && !args.Contains("--export-icon") && !args.Contains("--benchmark")) MessageBox.Show(ex.Message, "Boncuk", MessageBoxButton.OK, MessageBoxImage.Error);
                 return 1;
             }
         }
@@ -64,7 +65,7 @@ namespace Boncuk {
                     }
                     if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
                         WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
-                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !WalkClock.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest() || !PoseMotion.SelfTest() || !rest.VerifyMotion(fixtureRoot == null)) return 1;
+                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !WalkClock.SelfTest() || !Fullscreen.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest() || !PoseMotion.SelfTest() || !rest.VerifyMotion(fixtureRoot == null)) return 1;
                     return 0;
                 }
         }
@@ -161,11 +162,32 @@ namespace Boncuk {
     internal sealed class Transition {
         internal const double DurationMs = 180.0;
         internal const double WalkSeatMs = 300.0;
-        private readonly BitmapSource[] frames;
+        private readonly BitmapSource from, to;
+        private readonly byte[] a, b, scratch;
+        private readonly int count;
         private readonly double duration;
         private double elapsed;
+        private int lastIndex = -1;
+        private BitmapSource current;
         internal bool Complete { get { return elapsed >= duration; } }
-        internal BitmapSource Current { get { return frames[Math.Min(frames.Length - 1, (int)(elapsed / 30.0))]; } }
+        internal BitmapSource Current {
+            get {
+                int index = Math.Min(count - 1, (int)(elapsed / 30.0));
+                if (index == lastIndex) return current;
+                if (index == 0) current = from;
+                else if (index == count - 1) current = to;
+                else {
+                    double w = Opacity((double)index / (count - 1));
+                    for (int j = 0; j < scratch.Length; j++)
+                        scratch[j] = (byte)Math.Round(a[j] + (b[j] - a[j]) * w);
+                    current = BitmapSource.Create(from.PixelWidth, from.PixelHeight, from.DpiX, from.DpiY,
+                        PixelFormats.Pbgra32, null, scratch, from.PixelWidth * 4);
+                    current.Freeze();
+                }
+                lastIndex = index;
+                return current;
+            }
+        }
         internal static double Opacity(double t) {
             t = Math.Max(0, Math.Min(1, t));
             return t * t * (3 - 2 * t);
@@ -184,19 +206,9 @@ namespace Boncuk {
             if (from.PixelWidth != to.PixelWidth || from.PixelHeight != to.PixelHeight ||
                 (ms != DurationMs && ms != WalkSeatMs)) throw new ArgumentException("Invalid transition");
             duration = ms;
-            int count = (int)(ms / 30) + 1;
-            frames = new BitmapSource[count];
-            frames[0] = from; frames[count - 1] = to;
-            byte[] a = Pixels(from), b = Pixels(to);
-            for (int i = 1; i < count - 1; i++) {
-                double w = Opacity((double)i / (count - 1));
-                byte[] pixels = new byte[a.Length];
-                for (int j = 0; j < pixels.Length; j++)
-                    pixels[j] = (byte)Math.Round(a[j] + (b[j] - a[j]) * w);
-                var bitmap = BitmapSource.Create(from.PixelWidth, from.PixelHeight, from.DpiX, from.DpiY,
-                    PixelFormats.Pbgra32, null, pixels, from.PixelWidth * 4);
-                bitmap.Freeze(); frames[i] = bitmap;
-            }
+            this.from = from; this.to = to;
+            count = (int)(ms / 30) + 1;
+            a = Pixels(from); b = Pixels(to); scratch = new byte[a.Length];
         }
         internal void Advance(double dt) { elapsed = Math.Min(duration, elapsed + dt); }
         internal static bool SelfTest() {
@@ -211,10 +223,14 @@ namespace Boncuk {
             var clip = new Transition(a, b, 180);
             if (!Object.ReferenceEquals(clip.Current, a) || clip.Complete) return false;
             clip.Advance(90);
-            byte[] mid = Pixels(clip.Current);
+            BitmapSource midpoint = clip.Current;
+            byte[] mid = Pixels(midpoint);
+            if (!Object.ReferenceEquals(midpoint, clip.Current)) return false;
             if (mid[0] != 20 || mid[1] != 30 || mid[2] != 40 || mid[3] != 255) return false;
             var interrupted = new Transition(clip.Current, a, 180);
             if (!Object.ReferenceEquals(interrupted.Current, clip.Current)) return false;
+            clip.Advance(30);
+            if (Pixels(midpoint)[0] != 20) return false;
             clip.Advance(1000);
             return clip.Complete && Object.ReferenceEquals(clip.Current, b);
         }
@@ -426,14 +442,14 @@ namespace Boncuk {
         private readonly WalkClock walk = new WalkClock();
         private readonly Action walkStep;
         private readonly ScaleTransform facing = new ScaleTransform(1, 1);
-        private readonly DispatcherTimer timer;
+        private readonly DispatcherTimer timer, fullscreenTimer;
         private readonly Stopwatch clock = new Stopwatch();
         private readonly Forms.NotifyIcon tray;
         private readonly Drawing.Icon pawIcon;
         private readonly Forms.ContextMenuStrip menu;
         private readonly Forms.ToolStripMenuItem pauseItem;
         private readonly Forms.ToolStripMenuItem autoItem, demoItem;
-        private bool paused, hidden, pointerDown, dragging, settingsOpen;
+        private bool paused, hidden, autoHidden, pointerDown, dragging, settingsOpen;
         private Preferences preferences = Preferences.Load(Preferences.DefaultPath);
         private Point pointerOrigin;
         private double dragOrigin;
@@ -517,8 +533,10 @@ namespace Boncuk {
             timer = new DispatcherTimer(DispatcherPriority.Render);
             timer.Interval = TimeSpan.FromMilliseconds(10);
             timer.Tick += Tick;
-            Loaded += delegate { displayClock.Reset(); Rect selected = CurrentArea(); Left = selected.Left; Top = selected.Bottom - Height; clock.Restart(); timer.Start(); };
-            Closed += delegate { timer.Stop(); tray.Visible = false; tray.Dispose(); menu.Dispose(); pawIcon.Dispose(); };
+            fullscreenTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
+            fullscreenTimer.Tick += delegate { CheckFullscreen(); };
+            Loaded += delegate { displayClock.Reset(); Rect selected = CurrentArea(); Left = selected.Left; Top = selected.Bottom - Height; clock.Restart(); timer.Start(); UpdateFullscreenPolling(); };
+            Closed += delegate { timer.Stop(); fullscreenTimer.Stop(); tray.Visible = false; tray.Dispose(); menu.Dispose(); pawIcon.Dispose(); };
         }
 
         // WPF's system-DPI transform is used consistently with WinForms
@@ -579,18 +597,34 @@ namespace Boncuk {
                     Left = Math.Max(area.Left, Math.Min(Math.Max(area.Left, area.Right - Width), center - Width / 2));
                     Top = area.Bottom - Height;
                 }
-            } finally { settingsOpen = false; clock.Restart(); UpdateTimerInterval(); }
+            } finally { settingsOpen = false; clock.Restart(); UpdateTimerInterval(); UpdateFullscreenPolling(); }
         }
 
-        private void ToggleHidden() {
-            hidden = !hidden;
-            if (hidden) {
+        private void ApplyVisibility() {
+            if (hidden || autoHidden) {
                 if (IsMouseCaptured) ReleaseMouseCapture();
-                Hide(); timer.Stop();
+                if (IsVisible) Hide();
+                timer.Stop();
             } else {
-                Show(); displayClock.Reset(); clock.Restart(); timer.Start();
+                if (!IsVisible) { Show(); displayClock.Reset(); clock.Restart(); }
+                if (!timer.IsEnabled) { clock.Restart(); timer.Start(); }
             }
             hideItem.Text = hidden ? "Show Boncuk" : "Hide Boncuk";
+        }
+        private void CheckFullscreen() {
+            bool next = preferences.HideInFullscreen && !hidden && !settingsOpen && !pointerDown && Fullscreen.Detect(preferences.Monitor);
+            if (next == autoHidden) return;
+            autoHidden = next; ApplyVisibility();
+        }
+        private void UpdateFullscreenPolling() {
+            if (preferences.HideInFullscreen && !hidden) fullscreenTimer.Start();
+            else fullscreenTimer.Stop();
+            CheckFullscreen();
+        }
+        private void ToggleHidden() {
+            hidden = !hidden;
+            UpdateFullscreenPolling();
+            ApplyVisibility();
         }
 
         private void OnPointerDown(object sender, System.Windows.Input.MouseButtonEventArgs e) {
@@ -637,7 +671,7 @@ namespace Boncuk {
             autoItem.Checked = behavior.Mode == PetMode.Auto;
             demoItem.Checked = behavior.Mode == PetMode.Demo;
             walk.Reset(); clock.Restart();
-            if (paused || hidden) transition = null;
+            if (paused || hidden || autoHidden) transition = null;
             ShowPose();
         }
         private void ChangeMode(PetMode mode) { behavior.SetMode(mode); RefreshMode(); }
@@ -645,7 +679,8 @@ namespace Boncuk {
         private bool IsTransitioning { get { return transition != null; } }
         private void AdvanceTransition(double dt) {
             transition.Advance(dt);
-            sprite.Source = transition.Current;
+            BitmapSource target = transition.Current;
+            if (!Object.ReferenceEquals(sprite.Source, target)) sprite.Source = target;
             if (transition.Complete) transition = null;
         }
         private void ShowPose() {
@@ -654,12 +689,12 @@ namespace Boncuk {
             if (displayedState != behavior.State) {
                 // Interrupt from the actual currently displayed raster, not an
                 // obsolete endpoint. Explicit paused/hidden selection snaps.
-                transition = paused || hidden ? null :
+                transition = paused || hidden || autoHidden ? null :
                     new Transition((BitmapSource)sprite.Source, next, Transition.Duration(displayedState, behavior.State));
                 displayedState = behavior.State;
             }
-            if (transition == null) sprite.Source = next;
-            else sprite.Source = transition.Current;
+            BitmapSource target = transition == null ? next : transition.Current;
+            if (!Object.ReferenceEquals(sprite.Source, target)) sprite.Source = target;
             UpdateTimerInterval();
         }
         private void StepWalk() {
@@ -687,7 +722,7 @@ namespace Boncuk {
             double clamped = Math.Max(area.Left, Math.Min(max, Left));
             if (Top != ground) Top = ground;
             if (Left != clamped) Left = clamped;
-            if (paused || hidden || pointerDown || settingsOpen) return;
+            if (paused || hidden || autoHidden || pointerDown || settingsOpen) return;
             // Keep the pet anchored while the visual bridge plays. Do not consume
             // behavior time or stride distance during a pose change.
             if (IsTransitioning) {
