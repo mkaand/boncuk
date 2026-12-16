@@ -260,6 +260,8 @@ jobs:
           Copy-Item docs/THIRD_PARTY_SHARED_HOST.md $bundle
           python tools/collect_shared_host_notices.py (Join-Path $bundle 'THIRD_PARTY_LICENSES')
           if ($LASTEXITCODE -ne 0) { throw 'Notice inventory failed' }
+          python tools/audit_shared_host.py $bundle (Join-Path $dist 'dependency-audit.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Binary audit failed' }
           $env:QT_QPA_PLATFORM = 'offscreen'
           $exe = Join-Path $bundle 'BoncukShared.exe'
           Push-Location $env:RUNNER_TEMP
@@ -292,6 +294,7 @@ jobs:
             ${{ runner.temp }}/boncuk-shared-frozen/BoncukShared/SHA256SUMS.txt
             ${{ runner.temp }}/boncuk-shared-frozen/BoncukShared/THIRD_PARTY_LICENSES/inventory.json
             ${{ runner.temp }}/boncuk-shared-frozen/negative.stderr.txt
+            ${{ runner.temp }}/boncuk-shared-frozen/dependency-audit.json
           if-no-files-found: error
 
   tag-alpha:
