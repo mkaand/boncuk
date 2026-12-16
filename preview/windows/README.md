@@ -45,3 +45,7 @@ The original walk PNGs are unchanged. `walk-contour-mask.txt` contains 24 Base64
 ## Final rendering optimization candidate (v0.2.0-alpha.12)
 
 Sprites are materialized once into frozen Pbgra32 buffers; the original PNGs and alpha.11 contour correction remain unchanged. Overdue logical walk steps are calculated individually but only the final position/facing is presented per dispatcher tick. Diagnostics now includes first/last/mean working set and private memory, managed memory and GC collection counts without forcing collection. These metrics help distinguish residency fluctuations from managed allocation growth. Physical resource and visual acceptance remain pending; no guaranteed memory reduction is claimed.
+
+## Alpha.13 residual seam correction
+
+The owner reported remaining dark artifacts in alpha.12. The fixed mask now removes 707 original nontransparent pixels: the prior 544 plus 163 lower-body edge pixels selected by a disk-radius-five morphological opening, dark/partially transparent pixel restriction, and limited regions. Both WPF and portable export use the same mask. Original PNGs, ground rows, frame cadence and stride are unchanged. Physical visual verification is still required.
