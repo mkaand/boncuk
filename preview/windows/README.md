@@ -41,3 +41,7 @@ Deadline-based animation scheduling preserves the accepted gait timing. Animatio
 ## Walk contour correction (v0.2.0-alpha.11)
 
 The original walk PNGs are unchanged. `walk-contour-mask.txt` contains 24 Base64 rows of sorted little-endian unsigned 16-bit pixel indices (y*240+x). The selected 544 originally nontransparent pixels are cleared only in the reviewed hind-leg/belly, foreleg edge and rear-body edge regions. WPF applies the mask on real embedded sprite load; the portable exporter uses the identical mask before mirroring. Paw/ground rows, gait duration and stride remain unchanged. Synthetic fixture PNGs are not modified. Visual acceptance on light and dark backgrounds is pending.
+
+## Final rendering optimization candidate (v0.2.0-alpha.12)
+
+Sprites are materialized once into frozen Pbgra32 buffers; the original PNGs and alpha.11 contour correction remain unchanged. Overdue logical walk steps are calculated individually but only the final position/facing is presented per dispatcher tick. Diagnostics now includes first/last/mean working set and private memory, managed memory and GC collection counts without forcing collection. These metrics help distinguish residency fluctuations from managed allocation growth. Physical resource and visual acceptance remain pending; no guaranteed memory reduction is claimed.
