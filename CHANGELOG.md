@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-alpha.5
+
+- Add platform-neutral logical work-area geometry, monitor selection fallback, local physical/logical coordinate conversion, centered resizing and horizontal drag clamping.
+- Coordinate reference engine walk events with discrete edge turns and renderer direction. Preserve 2 logical pixels per stride at 100% size, and bottom-of-canvas grounding. A too-narrow work area anchors at its left edge without repeated turns.
+- Test negative origins, monitor-local DPI transforms, resize, edge reversal, invalid inputs and controller integration. Native monitor discovery and actual mixed-DPI validation remain pending; Windows code and art unchanged.
+
 ## 0.2.0-alpha.4
 
 - Add portable RGBA reference renderer with lazy, hash-checked atlas loading and bounded frame/atlas LRU caches.
