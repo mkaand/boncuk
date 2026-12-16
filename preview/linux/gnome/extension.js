@@ -105,7 +105,7 @@ export default class Boncuk extends Extension {
             this._signals.push([Main.overview,Main.overview.connect('hidden',()=>this._refresh())]);
             this._signals.push([Main.sessionMode,Main.sessionMode.connect('updated',()=>this._refresh())]);
             menu.addAction('Reset preferences',()=>{
-                this._size=100;this._engine.setActivity('Normal');
+                this._size=100;this._engine.setActivity('Normal');this._paused=false;this._hidden=false;
                 pause.setToggleState(false);hide.setToggleState(false);
                 this._save();this._refresh();
             });
