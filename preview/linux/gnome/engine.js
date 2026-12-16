@@ -1,7 +1,7 @@
 // Shared package timing adapter. Direct pose changes in this first shell preview.
 export class Engine {
     constructor(data, rng = Math.random) {
-        this.data = data; this.rng = rng; this.mode = 'Auto'; this.direction = 1;
+        this.data = data; this.rng = rng; this.mode = 'Auto'; this.direction = 1; this.activity = 'Normal';
         this.enter('Walk');
     }
     enter(state) {
@@ -12,7 +12,7 @@ export class Engine {
         else if (this.mode === 'Demo') this.duration = p.demo_duration_ms[state];
         else {
             const [lo, hi] = p.auto_duration_seconds[state];
-            this.duration = (lo + Math.floor(this.rng() * (hi-lo+1))) * 1000;
+            this.duration = (lo + Math.floor(this.rng() * (hi-lo+1))) * 1000 * p.activity_multipliers[state][this.activity];
         }
     }
     setMode(mode) {
@@ -20,6 +20,27 @@ export class Engine {
         this.mode = mode; this.enter('Walk');
     }
     select(state) { this.mode = 'Manual'; this.enter(state); }
+    setActivity(activity) {
+        if (!['Calm','Normal','Active'].includes(activity)) throw new Error('Invalid activity');
+        this.activity = activity;
+    }
+    nextDelay() {
+        if (this.state === 'Walk') {
+            const frames = this.data.animations[this.data.states.Walk[0]].frames;
+            return Math.max(1,Math.ceil(frames[this.index].duration_ms-this.carry));
+        }
+        const clip=this.data.animations[this.frame().clip];
+        const total=clip.frames.reduce((n,f)=>n+f.duration_ms,0);
+        let wait=Infinity;
+        if (clip.playback!=='once-hold-first' || this.elapsed<total) {
+            let phase=this.elapsed%total;
+            for (const f of clip.frames) {
+                if (phase<f.duration_ms) {wait=f.duration_ms-phase;break;}
+                phase-=f.duration_ms;
+            }
+        }
+        return Math.max(1,Math.ceil(Math.min(1000,wait,this.duration-this.elapsed)));
+    }
     next() {
         const p = this.data.behavior;
         if (this.mode === 'Demo') return p.demo_order[(p.demo_order.indexOf(this.state)+1)%p.demo_order.length];
@@ -44,7 +65,7 @@ export class Engine {
     }
     advance(ms, step) {
         if (!Number.isFinite(ms) || ms<0) throw new Error('Invalid tick');
-        let dt = Math.min(ms,100);
+        let dt = Math.min(ms,this.state==='Walk'?100:1100);
         if (this.state === 'Walk') {
             const frames = this.data.animations[this.data.states.Walk[0]].frames;
             while (dt > 0) {
