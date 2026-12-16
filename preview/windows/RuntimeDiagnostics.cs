@@ -60,12 +60,17 @@ namespace Boncuk {
         private bool mixed;
         private int samples;
         private long wsMin = long.MaxValue, wsMax, privateMin = long.MaxValue, privateMax;
+        private long wsFirst, wsLast, privateFirst, privateLast, managedFirst, managedLast;
+        private double wsTotal, privateTotal;
+        private readonly int[] startCollections = new int[GC.MaxGeneration+1];
+        private readonly int[] collections = new int[GC.MaxGeneration+1];
         private double cpuMs;
         private readonly long startAnimationTicks, startSpriteUpdates;
         private long animationTicks, spriteUpdates;
         internal double ElapsedSeconds { get { return clock.Elapsed.TotalSeconds; } }
         internal RuntimeSample(string state, long ticks, long updates) {
             initialState = state; startAnimationTicks = ticks; startSpriteUpdates = updates;
+            for (int i=0;i<startCollections.Length;i++) startCollections[i] = GC.CollectionCount(i);
             try { process.Refresh(); startCpu = process.TotalProcessorTime; Capture(state,ticks,updates); }
             catch { process.Dispose(); throw; }
         }
@@ -74,6 +79,11 @@ namespace Boncuk {
             process.Refresh();
             long ws = process.WorkingSet64, pv = process.PrivateMemorySize64;
             cpuMs = (process.TotalProcessorTime - startCpu).TotalMilliseconds;
+            long managed = GC.GetTotalMemory(false);
+            if (samples == 0) { wsFirst = ws; privateFirst = pv; managedFirst = managed; }
+            wsLast = ws; privateLast = pv; managedLast = managed;
+            wsTotal += ws; privateTotal += pv;
+            for (int i=0;i<collections.Length;i++) collections[i] = GC.CollectionCount(i)-startCollections[i];
             wsMin = Math.Min(wsMin, ws); wsMax = Math.Max(wsMax, ws);
             privateMin = Math.Min(privateMin, pv); privateMax = Math.Max(privateMax, pv);
             mixed |= state != initialState;
@@ -98,6 +108,16 @@ namespace Boncuk {
                 "animation_ticks=" + animationTicks.ToString(CultureInfo.InvariantCulture),
                 "sprite_updates=" + spriteUpdates.ToString(CultureInfo.InvariantCulture),
                 "animation_ticks_per_second=" + Number(seconds > 0 ? animationTicks/seconds : 0),
+                "sprite_updates_per_second=" + Number(seconds > 0 ? spriteUpdates/seconds : 0),
+                "working_set_first_mib=" + Number(wsFirst/1048576.0),
+                "working_set_last_mib=" + Number(wsLast/1048576.0),
+                "working_set_mean_mib=" + Number(wsTotal/Math.Max(1,samples)/1048576.0),
+                "private_first_mib=" + Number(privateFirst/1048576.0),
+                "private_last_mib=" + Number(privateLast/1048576.0),
+                "private_mean_mib=" + Number(privateTotal/Math.Max(1,samples)/1048576.0),
+                "managed_first_mib=" + Number(managedFirst/1048576.0),
+                "managed_last_mib=" + Number(managedLast/1048576.0),
+                "gc_collections_by_generation=" + String.Join(",", Array.ConvertAll(collections, n => n.ToString(CultureInfo.InvariantCulture))),
                 "working_set_min_mib=" + Number(wsMin/1048576.0),
                 "working_set_max_mib=" + Number(wsMax/1048576.0),
                 "private_min_mib=" + Number(privateMin/1048576.0),

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-alpha.12
+
+- Materialize compact frozen premultiplied WPF sprites once at load, reuse decode buffers and avoid redundant conversions in transitions and derived poses. Retain the alpha.11 contour mask and original asset hashes. Test exact premultiplied conversion and scratch-buffer independence.
+- Batch overdue walk position updates while preserving each logical stride and edge turn. No change to the accepted gait cadence or source artwork.
+- Extend live diagnostics with first/last/mean resident and private memory, managed heap observations, GC counts and sprite update rate. No forced garbage collection or working-set trimming. Physical performance and visual regression remain pending.
+
 ## 0.2.0-alpha.11
 
 - Correct the owner-reported protruding dark pixels around the walk leg/body seams. Review all 24 original walking frames on white, remove 544 selected contour pixels in limited regions, and retain the original PNGs and asset hashes.

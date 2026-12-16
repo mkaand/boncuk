@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.2.0--alpha.11-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.2.0--alpha.12-orange)](VERSION)
 [![Windows CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
