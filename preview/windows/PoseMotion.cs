@@ -32,7 +32,8 @@ namespace Boncuk {
 
         internal static BitmapSource[] Build(BitmapSource source, PetState state) {
             if (state != PetState.Stretch && state != PetState.Belly) throw new ArgumentException("Unsupported motion");
-            var converted = new FormatConvertedBitmap(source, PixelFormats.Pbgra32, null, 0);
+            BitmapSource converted = source.Format == PixelFormats.Pbgra32 ? source :
+                new FormatConvertedBitmap(source, PixelFormats.Pbgra32, null, 0);
             int width = converted.PixelWidth, height = converted.PixelHeight, stride = width * 4;
             if (width != 240 || height != 176) throw new ArgumentException("Unexpected motion canvas");
             byte[] original = new byte[stride * height];
@@ -87,7 +88,8 @@ namespace Boncuk {
         }
 
         private static byte[] Pixels(BitmapSource b) {
-            var converted = new FormatConvertedBitmap(b, PixelFormats.Pbgra32, null, 0);
+            BitmapSource converted = b.Format == PixelFormats.Pbgra32 ? b :
+                new FormatConvertedBitmap(b, PixelFormats.Pbgra32, null, 0);
             byte[] pixels = new byte[b.PixelWidth*b.PixelHeight*4];
             converted.CopyPixels(pixels,b.PixelWidth*4,0);
             return pixels;
