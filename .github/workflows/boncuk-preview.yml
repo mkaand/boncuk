@@ -258,6 +258,8 @@ jobs:
           Copy-Item LICENSE,LICENSE-ASSETS.md,VERSION $bundle
           Copy-Item docs/WINDOWS_SHARED_PORTABLE.md (Join-Path $bundle 'README.md')
           Copy-Item docs/THIRD_PARTY_SHARED_HOST.md $bundle
+          python tools/collect_shared_host_notices.py (Join-Path $bundle 'THIRD_PARTY_LICENSES')
+          if ($LASTEXITCODE -ne 0) { throw 'Notice inventory failed' }
           $env:QT_QPA_PLATFORM = 'offscreen'
           $exe = Join-Path $bundle 'BoncukShared.exe'
           Push-Location $env:RUNNER_TEMP
@@ -269,8 +271,8 @@ jobs:
           $moved = Join-Path $bundle 'runtime-test-missing'
           Move-Item $runtime $moved
           try {
-            & $exe --smoke 2>&1 | Out-Host
-            if ($LASTEXITCODE -eq 0) { throw 'Missing package unexpectedly accepted' }
+            $negative = Start-Process -FilePath $exe -ArgumentList '--smoke' -Wait -PassThru -RedirectStandardOutput (Join-Path $dist 'negative.stdout.txt') -RedirectStandardError (Join-Path $dist 'negative.stderr.txt')
+            if ($negative.ExitCode -eq 0) { throw 'Missing package unexpectedly accepted' }
           } finally { Move-Item $moved $runtime }
           Get-ChildItem $bundle -Recurse -File | ForEach-Object {
             $relative = $_.FullName.Substring($bundle.Length+1).Replace('\','/')
@@ -281,10 +283,15 @@ jobs:
           $status = (Get-AuthenticodeSignature $exe).Status.ToString()
           [ordered]@{version=(Get-Content VERSION -Raw).Trim();sourceCommit=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;authenticode=$status;packaging='PyInstaller onedir';scope='experimental offscreen smoke only'} | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $bundle 'build-info.json')
           if ($status -ne 'NotSigned') { throw 'Unexpected signature status' }
-      - uses: actions/upload-artifact@v4
+      - name: Publish build audit only (frozen redistribution gated)
+        uses: actions/upload-artifact@v4
         with:
-          name: Boncuk-Windows-Shared-Host-portable
-          path: ${{ runner.temp }}/boncuk-shared-frozen/BoncukShared/
+          name: Boncuk-Windows-Shared-Host-build-audit
+          path: |
+            ${{ runner.temp }}/boncuk-shared-frozen/BoncukShared/build-info.json
+            ${{ runner.temp }}/boncuk-shared-frozen/BoncukShared/SHA256SUMS.txt
+            ${{ runner.temp }}/boncuk-shared-frozen/BoncukShared/THIRD_PARTY_LICENSES/inventory.json
+            ${{ runner.temp }}/boncuk-shared-frozen/negative.stderr.txt
           if-no-files-found: error
 
   tag-alpha:
