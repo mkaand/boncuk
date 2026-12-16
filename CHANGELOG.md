@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-alpha.10
+
+- Improve the accepted standalone Windows WPF runtime: schedule ticks at frame or state deadlines, stop animation timers while paused, hidden, dragging or in settings, and independently check visible work-area geometry once per second.
+- Keep the accepted 24-frame 30 ms gait and two-DIP stride; preserve original artwork. Avoid redundant position and facing updates. Actual dispatcher jitter and resource savings need physical validation.
+- Build derived stretch/belly clips on demand, retain one cached motion clip, reuse Gaussian fields and scratch buffer. Preserve a disconnected monitor preference across unrelated settings saves.
+- Add animation tick and sprite-update counts to opt-in 60-second diagnostics. Experimental Qt host remains separate; no extra dependencies in WPF.
+
 ## 0.2.0-alpha.9
 
 - Record the successful alpha.8 frozen smoke and actual dependency audit gaps. Add a binary inventory with file hashes and preliminary component families; it never grants redistribution clearance.
