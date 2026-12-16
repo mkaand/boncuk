@@ -191,7 +191,7 @@ class QtHost:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("runtime",type=Path)
+    parser.add_argument("runtime",nargs="?",type=Path,default=(Path(sys.executable).resolve().parent if getattr(sys,"frozen",False) else Path(__file__).resolve().parent)/"runtime")
     parser.add_argument("--smoke",action="store_true")
     args = parser.parse_args()
     if sys.platform != "win32" and not args.smoke:

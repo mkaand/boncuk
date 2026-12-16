@@ -211,14 +211,14 @@ jobs:
 
   windows-shared-host:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install isolated experimental host dependencies
-        run: python -m pip install -r tools/requirements-qt-host.txt
+        run: python -m pip install -r tools/requirements-qt-build.txt
       - name: Build and exercise experimental Qt host offscreen
         shell: pwsh
         run: |
@@ -241,6 +241,57 @@ jobs:
         with:
           name: Boncuk-Windows-Shared-Host-experimental
           path: ${{ runner.temp }}/boncuk-shared-host/
+          if-no-files-found: error
+
+      - name: Build portable Windows shared host
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $source = Join-Path $env:RUNNER_TEMP 'boncuk-shared-host'
+          $dist = Join-Path $env:RUNNER_TEMP 'boncuk-shared-frozen'
+          $work = Join-Path $env:RUNNER_TEMP 'boncuk-pyi-work'
+          $spec = Join-Path $env:RUNNER_TEMP 'boncuk-pyi-spec'
+          python -m PyInstaller --noconfirm --clean --onedir --console --name BoncukShared --distpath $dist --workpath $work --specpath $spec tools/boncuk_qt_host.py
+          if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }
+          $bundle = Join-Path $dist 'BoncukShared'
+          Copy-Item (Join-Path $source 'runtime') $bundle -Recurse
+          Copy-Item LICENSE,LICENSE-ASSETS.md,VERSION $bundle
+          Copy-Item docs/WINDOWS_SHARED_PORTABLE.md (Join-Path $bundle 'README.md')
+          Copy-Item docs/THIRD_PARTY_SHARED_HOST.md $bundle
+          python tools/collect_shared_host_notices.py (Join-Path $bundle 'THIRD_PARTY_LICENSES')
+          if ($LASTEXITCODE -ne 0) { throw 'Notice inventory failed' }
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $exe = Join-Path $bundle 'BoncukShared.exe'
+          Push-Location $env:RUNNER_TEMP
+          try {
+            & $exe --smoke
+            if ($LASTEXITCODE -ne 0) { throw 'Frozen host smoke failed' }
+          } finally { Pop-Location }
+          $runtime = Join-Path $bundle 'runtime'
+          $moved = Join-Path $bundle 'runtime-test-missing'
+          Move-Item $runtime $moved
+          try {
+            $negative = Start-Process -FilePath $exe -ArgumentList '--smoke' -Wait -PassThru -RedirectStandardOutput (Join-Path $dist 'negative.stdout.txt') -RedirectStandardError (Join-Path $dist 'negative.stderr.txt')
+            if ($negative.ExitCode -eq 0) { throw 'Missing package unexpectedly accepted' }
+          } finally { Move-Item $moved $runtime }
+          Get-ChildItem $bundle -Recurse -File | ForEach-Object {
+            $relative = $_.FullName.Substring($bundle.Length+1).Replace('\','/')
+            $hash = (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLowerInvariant()
+            "$hash  $relative"
+          } | Set-Content -Encoding utf8 (Join-Path $dist 'SHA256SUMS.txt')
+          Move-Item (Join-Path $dist 'SHA256SUMS.txt') $bundle
+          $status = (Get-AuthenticodeSignature $exe).Status.ToString()
+          [ordered]@{version=(Get-Content VERSION -Raw).Trim();sourceCommit=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;authenticode=$status;packaging='PyInstaller onedir';scope='experimental offscreen smoke only'} | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $bundle 'build-info.json')
+          if ($status -ne 'NotSigned') { throw 'Unexpected signature status' }
+      - name: Publish build audit only (frozen redistribution gated)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Boncuk-Windows-Shared-Host-build-audit
+          path: |
+            ${{ runner.temp }}/boncuk-shared-frozen/BoncukShared/build-info.json
+            ${{ runner.temp }}/boncuk-shared-frozen/BoncukShared/SHA256SUMS.txt
+            ${{ runner.temp }}/boncuk-shared-frozen/BoncukShared/THIRD_PARTY_LICENSES/inventory.json
+            ${{ runner.temp }}/boncuk-shared-frozen/negative.stderr.txt
           if-no-files-found: error
 
   tag-alpha:
