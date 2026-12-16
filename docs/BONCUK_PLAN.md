@@ -13,7 +13,7 @@ An offline desktop companion inspired by Boncuk, with a reusable character pipel
 | 0 | Foundation | Completed |
 | 1–5 | Windows runtime, current eight behaviors, interaction and personalization | Accepted on owner desktop |
 | 6 | Performance and distribution | Partial; measured baseline, signing pending |
-| 7 | Shared character runtime | Core exporter candidate |
+| 7 | Shared character runtime | Core export CI passed; eight-state portable extension candidate |
 | 8 | Linux (X11 and Wayland separately) | Pending |
 | 9 | macOS AppKit adaptation | Pending |
 | 10 | Advanced anatomical animations | Pending |
@@ -41,7 +41,7 @@ Maintain upstream tests and existing character contracts. Add platform-neutral v
 
 ## Next work
 
-1. Verify core runtime export against the existing DeskLoaf schema and accepted source pixels.
-2. Extend the portable contract and loader for all eight behaviors without inventing missing anatomical transition art.
+1. Core export verified against the existing DeskLoaf schema and accepted source pixels.
+2. Validate the eight-state portable extension, then implement native loaders and scheduler adapters without inventing missing anatomical transition art.
 3. Optimize Windows performance against the measured baseline; evaluate Linux compositor restrictions and macOS integration.
 4. Keep trusted signing and asset rights review as separate release gates.
