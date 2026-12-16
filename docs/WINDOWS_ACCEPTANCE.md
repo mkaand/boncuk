@@ -87,3 +87,7 @@ v0.2.0-alpha.12: six of seven checklist items evidenced (walk smoothness, eight-
 ### OP-008 visual follow-up
 
 Owner reports residual contour artifacts remain on white. Visual integrity FAIL; all other six OP-008 items remain PASS. Alpha.13 expands the reviewed contour mask to 707 pixels. Physical visual acceptance pending; no new performance claims.
+
+### Windows 0.2.x milestone closure
+
+Owner reported alpha.13 still not exactly as desired, but explicitly requested no further time on minor graphics refinements and continuation. Record residual seam quality PARTIAL / DEFERRED, not PASS. Windows optimization development closed; alpha.13 is the reference preview, main CI 49900429017 success and tag verified. No stable release or signing approval implied. Linux development proceeds; revisit the minor issue in advanced animation work.
