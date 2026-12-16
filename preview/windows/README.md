@@ -37,3 +37,7 @@ Tray > Diagnostics > Measure resources (60 seconds) starts an explicit process m
 ## Windows performance batch (v0.2.0-alpha.10)
 
 Deadline-based animation scheduling preserves the accepted gait timing. Animation timers stop while paused, hidden, dragging and in settings. Visible work-area geometry is checked independently once per second. Derived stretch/belly motion is generated on demand with a one-clip cache. An unavailable selected monitor is retained when saving unrelated settings. Diagnostics reports animation tick and sprite update counts alongside CPU/RAM. Physical resource improvements, actual smoothness and mixed-DPI behavior remain acceptance items.
+
+## Walk contour correction (v0.2.0-alpha.11)
+
+The original walk PNGs are unchanged. `walk-contour-mask.txt` contains 24 Base64 rows of sorted little-endian unsigned 16-bit pixel indices (y*240+x). The selected 544 originally nontransparent pixels are cleared only in the reviewed hind-leg/belly, foreleg edge and rear-body edge regions. WPF applies the mask on real embedded sprite load; the portable exporter uses the identical mask before mirroring. Paw/ground rows, gait duration and stride remain unchanged. Synthetic fixture PNGs are not modified. Visual acceptance on light and dark backgrounds is pending.
