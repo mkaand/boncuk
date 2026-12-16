@@ -1,6 +1,6 @@
 # Boncuk development plan
 
-**Status:** Windows v0.1.0-alpha.10 owner-accepted (OP-006, 12/12 functional tests). Shared runtime foundation in progress. Performance optimization and trusted signing remain open.
+**Status:** Windows v0.1.0-alpha.10 owner-accepted (OP-006, 12/12 functional tests). Shared runtime reference infrastructure is available; prioritize visible improvements in the accepted WPF Windows product. Performance batch candidate; trusted signing remains open.
 
 ## Product intent
 
@@ -43,5 +43,5 @@ Maintain upstream tests and existing character contracts. Add platform-neutral v
 
 1. Core export verified against the existing DeskLoaf schema and accepted source pixels.
 2. Validate the eight-state portable extension, then implement native loaders and scheduler adapters without inventing missing anatomical transition art.
-3. Optimize Windows performance against the measured baseline; evaluate Linux compositor restrictions and macOS integration.
+3. Validate the WPF performance batch against the measured baseline. Keep the experimental Qt host separate and reuse shared runtime for Linux feasibility; group work into testable product milestones.
 4. Keep trusted signing and asset rights review as separate release gates.

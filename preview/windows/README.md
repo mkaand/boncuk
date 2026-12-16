@@ -33,3 +33,7 @@ Run `Boncuk.exe --benchmark report.txt` to measure asset load and 20 transition 
 ## Live desktop resource measurement
 
 Tray > Diagnostics > Measure resources (60 seconds) starts an explicit process measurement. Select the desired manual animation, pause or hide before starting; the report remains available in View last report after completion. Cancel discards the active measurement. The report shows elapsed time, sample count, starting state, whether a sampled state changed, CPU percentage normalized across logical processors, and sampled working-set/private-memory ranges in MiB. It includes sampling overhead. No GPU measurement or machine identifiers; no files, automatic clipboard access or network. The report is in memory until replaced or exit. Use the report for A11, not the CI benchmark.
+
+## Windows performance batch (v0.2.0-alpha.10)
+
+Deadline-based animation scheduling preserves the accepted gait timing. Animation timers stop while paused, hidden, dragging and in settings. Visible work-area geometry is checked independently once per second. Derived stretch/belly motion is generated on demand with a one-clip cache. An unavailable selected monitor is retained when saving unrelated settings. Diagnostics reports animation tick and sprite update counts alongside CPU/RAM. Physical resource improvements, actual smoothness and mixed-DPI behavior remain acceptance items.

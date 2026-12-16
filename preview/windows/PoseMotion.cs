@@ -23,6 +23,13 @@ namespace Boncuk {
             return Math.Exp(-a*a-b*b);
         }
 
+        private static double[] Field(int width, int height, double cx, double cy, double wx, double wy) {
+            var values = new double[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++) values[y*width+x] = Gaussian(x,y,cx,cy,wx,wy);
+            return values;
+        }
+
         internal static BitmapSource[] Build(BitmapSource source, PetState state) {
             if (state != PetState.Stretch && state != PetState.Belly) throw new ArgumentException("Unsupported motion");
             var converted = new FormatConvertedBitmap(source, PixelFormats.Pbgra32, null, 0);
@@ -32,20 +39,29 @@ namespace Boncuk {
             converted.CopyPixels(original, stride, 0);
             var frames = new BitmapSource[Count];
             frames[0] = source;
+            // Preserve the original Gaussian arithmetic exactly, but evaluate
+            // each spatial field once per clip rather than once per frame.
+            bool stretch = state == PetState.Stretch;
+            var g1 = stretch ? Field(width,height,155,105,55,52) : Field(width,height,83,92,24,30);
+            var g2 = stretch ? Field(width,height,80,20,32,30) : Field(width,height,128,100,23,25);
+            var g3 = stretch ? Field(width,height,125,95,62,43) : Field(width,height,114,135,52,30);
+            var g4 = stretch ? Field(width,height,80,78,40,38) : null;
+            var dest = new byte[original.Length];
             for (int i = 1; i < Count; i++) {
                 double phase = 2 * Math.PI * i / Count;
                 double a = (1 - Math.Cos(phase)) / 2, s = Math.Sin(phase);
-                byte[] dest = new byte[original.Length];
+                Array.Clear(dest,0,dest.Length);
                 for (int y = 0; y < height; y++) {
                     double ground = Math.Max(0, Math.Min(1, (172.0-y)/24));
                     for (int x = 0; x < width; x++) {
                         double dx, dy;
-                        if (state == PetState.Stretch) {
-                            dx = (4*a*Gaussian(x,y,155,105,55,52) + 3*s*Gaussian(x,y,80,20,32,30))*ground;
-                            dy = (3*a*Gaussian(x,y,125,95,62,43) - 2*a*Gaussian(x,y,80,78,40,38))*ground;
+                        int n = y*width+x;
+                        if (stretch) {
+                            dx = (4*a*g1[n] + 3*s*g2[n])*ground;
+                            dy = (3*a*g3[n] - 2*a*g4[n])*ground;
                         } else {
-                            dx = (3*s*Gaussian(x,y,83,92,24,30) - 3*s*Gaussian(x,y,128,100,23,25))*ground;
-                            dy = (4*s*Gaussian(x,y,83,92,24,30) - 3*s*Gaussian(x,y,128,100,23,25) - 2*a*Gaussian(x,y,114,135,52,30))*ground;
+                            dx = (3*s*g1[n] - 3*s*g2[n])*ground;
+                            dy = (4*s*g1[n] - 3*s*g2[n] - 2*a*g3[n])*ground;
                         }
                         int sx = (int)Math.Floor(x-dx+.5), sy = (int)Math.Floor(y-dy+.5);
                         if (sx < 0 || sx >= width || sy < 0 || sy >= height) continue;
