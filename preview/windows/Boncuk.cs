@@ -57,7 +57,8 @@ namespace Boncuk {
                 BitmapSource[] frames = LoadFrames("frames", "", WalkCadence.FrameCount, fixtureRoot);
                 var rest = new RestFrames("rest", fixtureRoot);
                 // Touch both sets so compiler warnings remain errors.
-                if (frames.Length != WalkCadence.FrameCount || rest.Get(PetState.Seated, 0) == null) return 1;
+                if (frames.Length != WalkCadence.FrameCount || rest.Get(PetState.Seated, 0) == null ||
+                    frames.Any(frame => !frame.IsFrozen || frame.Format != PixelFormats.Pbgra32)) return 1;
                 if (!selfTest) return 0;
                 {
                     using (var icon = PawIcon.Create()) {
@@ -583,6 +584,7 @@ namespace Boncuk {
         private Forms.ToolStripMenuItem hideItem;
         private int direction = 1;
         private Rect stepArea;
+        private double stepLeft;
         private Rect cachedArea;
         private readonly Stopwatch displayClock = new Stopwatch();
 
@@ -892,11 +894,10 @@ namespace Boncuk {
         }
         private void StepWalk() {
             double max = Math.Max(stepArea.Left, stepArea.Right - Width);
-            double next = Left + WalkCadence.DistancePerFrame * preferences.Scale * direction;
+            double next = stepLeft + WalkCadence.DistancePerFrame * preferences.Scale * direction;
             if (next >= max) { next = max; direction = -1; }
             else if (next <= stepArea.Left) { next = stepArea.Left; direction = 1; }
-            if (Left != next) Left = next;
-            if (facing.ScaleX != direction) facing.ScaleX = direction;
+            stepLeft = next;
         }
         private bool AnimationSuspended { get { return paused || hidden || autoHidden || pointerDown || settingsOpen; } }
         private void RestartAnimation() {
@@ -933,7 +934,10 @@ namespace Boncuk {
             if (behavior.State == PetState.Walk) {
                 stepArea = CurrentArea();
                 ClampArea(stepArea);
+                stepLeft = Left;
                 walk.Advance(dt, behavior, walkStep);
+                if (Left != stepLeft) Left = stepLeft;
+                if (facing.ScaleX != direction) facing.ScaleX = direction;
             } else if (behavior.Advance(dt, false)) {
                 walk.Reset();
             }
