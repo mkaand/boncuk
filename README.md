@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.2.0--alpha.5-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.2.0--alpha.6-orange)](VERSION)
 [![Windows CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -66,7 +66,7 @@ Windows v0.1.0-alpha.10 passed the owner's OP-006 functional acceptance (12/12 g
 
 ## Shared character runtime
 
-The first portable exporter builds a DeskLoaf-compatible core package (seated idle and both walk directions) from accepted Boncuk art, preserving pixels and cadence. An optional Boncuk portable v1 sidecar adds the remaining six clips and all eight behavior definitions, keeping the upstream three-clip contract intact. The Python reference engine executes the portable state and timing contract, and a shared raster renderer resolves atlas frames, facing and alpha-safe pose blends. A logical desktop geometry/controller layer coordinates walking strides, screen edges, scaling and anchor placement. It is not yet a Linux/macOS application or a replacement for the Windows loader. See [shared runtime](docs/SHARED_RUNTIME.md).
+The first portable exporter builds a DeskLoaf-compatible core package (seated idle and both walk directions) from accepted Boncuk art, preserving pixels and cadence. An optional Boncuk portable v1 sidecar adds the remaining six clips and all eight behavior definitions, keeping the upstream three-clip contract intact. The Python reference engine executes the portable state and timing contract, and a shared raster renderer resolves atlas frames, facing and alpha-safe pose blends. A logical desktop geometry/controller layer coordinates walking strides, screen edges, scaling and anchor placement. A shared host protocol and session now coordinate window lifecycle, pause, visibility, pointer interaction and monitor fallback. It is not yet a Linux/macOS application or a replacement for the Windows loader. See [shared runtime](docs/SHARED_RUNTIME.md).
 
 ## Roadmap
 
