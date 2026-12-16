@@ -79,3 +79,7 @@ v0.1.0-alpha.10: 12/12 functional groups PASS by owner report, including subsequ
 ## OP-007 owner acceptance
 
 v0.2.0-alpha.11: all seven owner checklist items PASS, including contour fix, walk/edge turning, eight-state demo and four resource measurements. CPU improved in all four sampled states; private memory maxima decreased, while Walk/Sleep working-set maxima increased. Functional PASS, performance PARTIAL. See [OP-007 results](WINDOWS_OP007_RESULTS.md).
+
+## OP-008 final optimization candidate
+
+v0.2.0-alpha.12: six of seven checklist items evidenced (walk smoothness, eight-state demo, four resource reports). Light-background graphics check unconfirmed. Resource measurement PASS, optimization PARTIAL against aspirational targets, overall functional acceptance pending. See [OP-008 results](WINDOWS_OP008_RESULTS.md).
