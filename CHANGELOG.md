@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-alpha.2
+
+- Add opt-in Boncuk portable v1 extension with eight behavior states and nine clips (both walk directions plus seven rest states). Retain the upstream three-clip runtime unchanged.
+- Export 12-frame stretch and belly motion using the Windows coordinate-deformation formulas on straight RGBA pixels; WPF premultiplication parity is not asserted.
+- Record state durations, transition weights, activity multipliers, click reaction and cycle exit policy as portable data. Native scheduler implementations remain pending.
+- Validate source pixels, motion ground rows, exact frame boundaries, paths, hashes and behavior metadata. Publish separate core and extended CI artifacts. Windows runtime and accepted assets unchanged.
+
 ## 0.2.0-alpha.1
 
 - Record owner-reported OP-006 Windows functional acceptance and physical performance baseline for v0.1.0-alpha.10.
