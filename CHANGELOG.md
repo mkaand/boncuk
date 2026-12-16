@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-alpha.8
+
+- Add a pinned PyInstaller one-directory build candidate for the experimental Qt Windows host; discover its runtime relative to the executable rather than the working directory.
+- Exercise frozen startup offscreen from a different working directory and rejection of a missing runtime. Collect dependency notice inventory, SHA-256 file checksums and Authenticode status.
+- Publish build audit only, not the frozen binaries, until third-party redistribution and source-provision review is complete. The existing source-run host and accepted WPF EXE remain separate.
+- Interactive Windows acceptance, resource measurements and trusted signing remain pending.
+
 ## 0.2.0-alpha.7
 
 - Connect the portable session to an experimental Qt Windows host: translucent overlay, tray, logical display work areas, pointer input, modes, size and activity.
