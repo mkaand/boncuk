@@ -189,13 +189,24 @@ jobs:
         run: python -m pip install -r tools/requirements.txt
       - name: Verify portable core package
         run: |
-          python -m unittest discover -s tools -p test_boncuk_runtime.py -v
+          python -m unittest discover -s tools -p 'test_boncuk*runtime.py' -v
           python tools/export_boncuk_runtime.py "$RUNNER_TEMP/boncuk-runtime"
           python tools/validate_runtime.py "$RUNNER_TEMP/boncuk-runtime"
       - uses: actions/upload-artifact@v4
         with:
           name: Boncuk-shared-core-runtime
           path: ${{ runner.temp }}/boncuk-runtime/
+          if-no-files-found: error
+
+      - name: Export and validate extended Boncuk package
+        run: |
+          python tools/export_boncuk_runtime.py "$RUNNER_TEMP/boncuk-portable" --extended
+          python tools/validate_runtime.py "$RUNNER_TEMP/boncuk-portable"
+          python -c "import sys; sys.path.insert(0, 'tools'); from boncuk_extended_runtime import validate_extended; assert validate_extended(sys.argv[1]) == 9" "$RUNNER_TEMP/boncuk-portable"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Boncuk-shared-portable-runtime
+          path: ${{ runner.temp }}/boncuk-portable/
           if-no-files-found: error
 
   tag-alpha:

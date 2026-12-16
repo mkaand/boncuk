@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from PIL import Image, ImageOps
 from validate_runtime import validate
+from boncuk_extended_runtime import export_extended
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "preview" / "windows"
@@ -22,7 +23,7 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
 
 
-def export(output, source=SOURCE):
+def export(output, source=SOURCE, extended=False):
     source, output = Path(source), Path(output)
     if output.exists():
         raise ValueError("choose a fresh output directory")
@@ -89,11 +90,18 @@ def export(output, source=SOURCE):
     })
     if validate(output) != 3:
         raise ValueError("core runtime validation failed")
+    if extended:
+        export_extended(output, images)
+        provenance = json.loads((output / "boncuk-provenance.json").read_text())
+        provenance["scope"] = "DeskLoaf core plus Boncuk portable v1 extension"
+        provenance["pending"] = ["native platform loaders", "anatomical transitions", "physical cross-platform acceptance"]
+        write_json(output / "boncuk-provenance.json", provenance)
     return output
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--extended", action="store_true", help="include Boncuk portable v1 extensions")
     args = parser.parse_args()
-    print(f"PASS: {export(args.output)}")
+    print(f"PASS: {export(args.output, extended=args.extended)}")
