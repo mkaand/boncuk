@@ -320,8 +320,37 @@ jobs:
           path: ${{ runner.temp }}/boncuk-linux-x11/
           if-no-files-found: error
 
+  linux-gnome-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and validate GNOME Shell extension package
+        run: |
+          set -euo pipefail
+          python -m pip install -r tools/requirements.txt
+          python tools/export_boncuk_runtime.py "$RUNNER_TEMP/gnome-runtime" --extended
+          dir="$RUNNER_TEMP/boncuk@mkaand.github.io"
+          python tools/export_boncuk_gnome.py "$RUNNER_TEMP/gnome-runtime" "$dir"
+          node --experimental-default-type=module --check "$dir/extension.js"
+          node --experimental-default-type=module tools/test_boncuk_gnome.mjs "$dir"
+          mkdir "$RUNNER_TEMP/gnome-package"
+          (cd "$dir" && zip -q -r "$RUNNER_TEMP/gnome-package/Boncuk-GNOME46.zip" .)
+          unzip -t "$RUNNER_TEMP/gnome-package/Boncuk-GNOME46.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Boncuk-Linux-GNOME46-preview
+          path: ${{ runner.temp }}/gnome-package/
+          if-no-files-found: error
+
   tag-alpha:
-    needs: [windows-preview, shared-runtime, windows-shared-host, linux-x11-preview]
+    needs: [windows-preview, shared-runtime, windows-shared-host, linux-x11-preview, linux-gnome-preview]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
