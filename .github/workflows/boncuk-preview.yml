@@ -69,6 +69,7 @@ jobs:
             $resources += "/resource:$file,Boncuk.Sprite.$($entry.Name)"
           }
           $resources += "/resource:$((Resolve-Path LICENSE).Path),Boncuk.License"
+          $resources += "/resource:$((Resolve-Path 'preview/windows/walk-contour-mask.txt').Path),Boncuk.WalkContourMask"
           $resources += "/resource:$((Resolve-Path 'preview/windows/asset-manifest.json').Path),Boncuk.AssetManifest"
           & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") ("/win32icon:$icon") @refs @resources $source $pref $startup $motion $diag $versionSource
           if ($LASTEXITCODE -ne 0) { throw 'C# compilation failed' }
