@@ -1,15 +1,16 @@
-"""Experimental Qt Windows host for the shared Boncuk runtime.
+"""Experimental Qt Windows and Linux X11 host for the shared Boncuk runtime.
 
 Separate from the accepted WPF EXE. No autostart, persistent preferences,
 fullscreen detection or system configuration changes in this preview.
 """
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
 from PySide6.QtCore import Qt, QTimer, QEvent
 from PySide6.QtGui import QImage, QPainter, QIcon, QPixmap
-from PySide6.QtWidgets import QApplication, QWidget, QSystemTrayIcon, QMenu
+from PySide6.QtWidgets import QApplication, QWidget, QSystemTrayIcon, QMenu, QVBoxLayout, QPushButton, QLabel
 
 from boncuk_engine import Engine
 from boncuk_renderer import Renderer
@@ -69,6 +70,25 @@ class Overlay(QWidget):
         return super().event(event)
 
 
+class ControlWindow(QWidget):
+    """Recoverable visible controls when the Linux desktop has no Qt tray."""
+    def __init__(self, session, menu):
+        super().__init__()
+        self.session = session
+        self.setWindowTitle("Boncuk Controls")
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel("Boncuk • Linux X11 preview"))
+        actions = QPushButton("Boncuk menu")
+        actions.setMenu(menu)
+        layout.addWidget(actions)
+        quit_button = QPushButton("Quit Boncuk")
+        quit_button.clicked.connect(session.close)
+        layout.addWidget(quit_button)
+    def closeEvent(self, event):
+        self.session.close()
+        event.accept()
+
+
 class QtHost:
     def __init__(self, app, smoke=False):
         self.app = app
@@ -79,6 +99,7 @@ class QtHost:
         self.timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.timer.timeout.connect(self.tick)
         self.tray = None
+        self.controls = None
         self.session = None
         self.next_display_refresh = 0
 
@@ -149,18 +170,22 @@ class QtHost:
         reaction.setCheckable(True)
         reaction.setChecked(True)
         reaction.toggled.connect(session.set_click_reaction)
-        if not self.smoke:
-            if not QSystemTrayIcon.isSystemTrayAvailable():
-                raise RuntimeError("system tray unavailable; refusing to start a hidden or unrecoverable overlay")
-            # Existing accepted sprite supplies a recognizable experimental icon.
-            icon = QIcon(QPixmap.fromImage(self.overlay.raster))
-            self.tray = QSystemTrayIcon(icon,self.overlay)
-            self.tray.setToolTip("Boncuk Shared Host (experimental)")
+        if not self.smoke or sys.platform.startswith("linux"):
             hide = menu.addAction("Hide")
             hide.setCheckable(True)
             hide.toggled.connect(session.set_hidden)
-            self.tray.setContextMenu(menu)
-            self.tray.show()
+            # Linux must remain recoverable even on desktops without a tray.
+            if not self.smoke and QSystemTrayIcon.isSystemTrayAvailable():
+                icon = QIcon(QPixmap.fromImage(self.overlay.raster))
+                self.tray = QSystemTrayIcon(icon,self.overlay)
+                self.tray.setToolTip("Boncuk Shared Host (experimental)")
+                self.tray.setContextMenu(menu)
+                self.tray.show()
+            elif sys.platform.startswith("linux"):
+                self.controls = ControlWindow(session,menu)
+                self.controls.show()
+            else:
+                raise RuntimeError("system tray unavailable; refusing to start a hidden or unrecoverable overlay")
         menu.addAction("Quit",session.close)
         if not self.smoke:
             self.timer.start(15)
@@ -185,6 +210,8 @@ class QtHost:
         self.timer.stop()
         if self.tray:
             self.tray.hide()
+        if self.controls:
+            self.controls.hide()
         self.overlay.hide()
         self.app.quit()
 
@@ -193,10 +220,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runtime",nargs="?",type=Path,default=(Path(sys.executable).resolve().parent if getattr(sys,"frozen",False) else Path(__file__).resolve().parent)/"runtime")
     parser.add_argument("--smoke",action="store_true")
+    parser.add_argument("--require-x11",action="store_true",help="require the actual XCB backend for CI smoke")
     args = parser.parse_args()
-    if sys.platform != "win32" and not args.smoke:
-        parser.error("this experimental host is enabled only on Windows")
+    linux = sys.platform.startswith("linux")
+    if not args.smoke:
+        if linux and (os.environ.get("XDG_SESSION_TYPE","").lower() != "x11" or not os.environ.get("DISPLAY")):
+            parser.error("Linux preview requires a native X11 session; Wayland global placement is not supported")
+        if not linux and sys.platform != "win32":
+            parser.error("interactive preview supports Windows and Linux X11 only")
     app = QApplication([])
+    if (args.require_x11 or (linux and not args.smoke)) and app.platformName() != "xcb":
+        parser.error("XCB backend required; no automatic compositor or session changes")
     app.setQuitOnLastWindowClosed(False)
     engine = Engine(args.runtime,seed=42 if args.smoke else None)
     host = QtHost(app,args.smoke)
@@ -219,9 +253,16 @@ def main():
             assert host.overlay.isVisible()
             session.resize(125)
             assert host.overlay.width() == 225
+            if linux:
+                assert host.controls is not None and host.controls.isVisible()
+                session.set_hidden(True)
+                assert host.controls.isVisible()
+                session.set_hidden(False)
             session.close()
             assert not host.overlay.isVisible()
-            print("PASS: Qt host lifecycle smoke; no physical desktop or tray acceptance")
+            if linux:
+                assert not host.controls.isVisible()
+            print("PASS: Qt host lifecycle smoke ("+app.platformName()+"); no physical desktop or tray acceptance")
             return 0
         return app.exec()
     finally:
