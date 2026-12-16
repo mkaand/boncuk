@@ -34,9 +34,11 @@ class Tick:
 
 class Engine:
     def __init__(self, directory, seed=None):
-        root = Path(directory)
+        root = Path(directory).resolve()
         validate_extended(root)
+        self.root = root
         data = json.loads((root / "boncuk-portable.json").read_text(encoding="utf-8"))
+        self.sheet_hashes = data["sheet_sha256"]
         self.clips = data["animations"]
         self.states = data["states"]
         self.policy = data["behavior"]
