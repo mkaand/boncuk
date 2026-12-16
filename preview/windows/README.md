@@ -49,3 +49,5 @@ Sprites are materialized once into frozen Pbgra32 buffers; the original PNGs and
 ## Alpha.13 residual seam correction
 
 The owner reported remaining dark artifacts in alpha.12. The fixed mask now removes 707 original nontransparent pixels: the prior 544 plus 163 lower-body edge pixels selected by a disk-radius-five morphological opening, dark/partially transparent pixel restriction, and limited regions. Both WPF and portable export use the same mask. Original PNGs, ground rows, frame cadence and stride are unchanged. Physical visual verification is still required.
+
+The alpha.13 candidate additionally retints 1,559 opaque dark boundary pixels with nearby interior fur colors. The exported walking atlas had zero fractional alpha pixels before retinting. The color pass changes no alpha, no ground rows, no pixels outside reviewed regions and no cadence. Physical visual acceptance remains open.
