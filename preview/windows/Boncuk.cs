@@ -148,10 +148,11 @@ namespace Boncuk {
                 (x>=145 && x<=201 && y>=110 && y<=151) ||
                 (x>=30 && x<=50 && y>=100 && y<=130);
         }
-        private static void SoftenSeamColors(byte[] pixels) {
+        private static int SoftenSeamColors(byte[] pixels) {
             const int w=240, h=176;
             var source = (byte[])pixels.Clone();
             var inner = new bool[w*h];
+            int changed=0;
             for (int y=1;y<h-1;y++) for (int x=1;x<w-1;x++) {
                 bool opaque = true;
                 for (int dy=-1;dy<=1;dy++) for (int dx=-1;dx<=1;dx++)
@@ -169,15 +170,18 @@ namespace Boncuk {
                         source[donor*4+2]<Math.Max(150,source[pos+2]+20)) continue;
                     best=donor*4; bestDistance=distance;
                 }
-                if (best>=0) for (int k=0;k<3;k++)
-                    pixels[pos+k]=(byte)((source[pos+k]+2*source[best+k]+1)/3);
+                if (best>=0) {
+                    for (int k=0;k<3;k++) pixels[pos+k]=(byte)((source[pos+k]+2*source[best+k]+1)/3);
+                    changed++;
+                }
             }
+            return changed;
         }
         internal static void Apply(BitmapSource[] frames) {
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Boncuk.WalkContourMask")) {
                 if (stream == null) throw new InvalidDataException("Missing walk contour mask");
                 using (var reader = new StreamReader(stream)) {
-                    int total = 0;
+                    int total = 0, retinted = 0;
                     byte[] pixels = new byte[240*176*4];
                     byte[] premultiplied = new byte[pixels.Length];
                     for (int i = 0; i < frames.Length; i++) {
@@ -202,12 +206,12 @@ namespace Boncuk {
                             Array.Clear(pixels,index*4,4);
                             total++;
                         }
-                        SoftenSeamColors(pixels);
+                        retinted += SoftenSeamColors(pixels);
                         var bitmap = BitmapSource.Create(240,176,original.DpiX,original.DpiY,
                             PixelFormats.Bgra32,null,pixels,240*4);
                         bitmap.Freeze(); frames[i] = SpritePixels.Flatten(bitmap,premultiplied);
                     }
-                    if (reader.ReadLine() != null || total != 707) throw new InvalidDataException("Unexpected walk contour inventory");
+                    if (reader.ReadLine() != null || total != 707 || retinted != 1559) throw new InvalidDataException("Unexpected walk contour inventory");
                 }
             }
         }
