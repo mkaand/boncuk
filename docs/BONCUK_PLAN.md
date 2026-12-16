@@ -43,5 +43,5 @@ Maintain upstream tests and existing character contracts. Add platform-neutral v
 
 1. Core export verified against the existing DeskLoaf schema and accepted source pixels.
 2. Validate the eight-state portable extension, then implement native loaders and scheduler adapters without inventing missing anatomical transition art.
-3. OP-007 functional regression accepted; investigate walk rendering and working-set results with controlled measurements before any further optimization. Keep the experimental Qt host separate and reuse shared runtime for Linux feasibility; group work into testable product milestones.
+3. OP-007 functional regression accepted; validate the final WPF rendering batch (premultiplied sprite materialization, batched position updates, richer memory diagnostics) against the OP-007 baseline, then move to v0.2.0 acceptance without further infrastructure-only alphas. Keep the experimental Qt host separate and reuse shared runtime for Linux feasibility; group work into testable product milestones.
 4. Keep trusted signing and asset rights review as separate release gates.
