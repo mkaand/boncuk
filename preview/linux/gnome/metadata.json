@@ -1,0 +1,10 @@
+{
+  "uuid": "boncuk@mkaand.github.io",
+  "name": "Boncuk",
+  "description": "Experimental offline desktop companion. GNOME Shell 46 only.",
+  "shell-version": [
+    "46"
+  ],
+  "version": 1,
+  "url": "https://github.com/mkaand/boncuk"
+}
