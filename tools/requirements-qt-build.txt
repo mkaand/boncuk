@@ -1,0 +1,2 @@
+-r requirements-qt-host.txt
+PyInstaller==6.12.0
