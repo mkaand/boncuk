@@ -83,3 +83,7 @@ v0.2.0-alpha.11: all seven owner checklist items PASS, including contour fix, wa
 ## OP-008 final optimization candidate
 
 v0.2.0-alpha.12: six of seven checklist items evidenced (walk smoothness, eight-state demo, four resource reports). Light-background graphics check unconfirmed. Resource measurement PASS, optimization PARTIAL against aspirational targets, overall functional acceptance pending. See [OP-008 results](WINDOWS_OP008_RESULTS.md).
+
+### OP-008 visual follow-up
+
+Owner reports residual contour artifacts remain on white. Visual integrity FAIL; all other six OP-008 items remain PASS. Alpha.13 expands the reviewed contour mask to 707 pixels. Physical visual acceptance pending; no new performance claims.
