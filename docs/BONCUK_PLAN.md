@@ -14,7 +14,7 @@ An offline desktop companion inspired by Boncuk, with a reusable character pipel
 | 1–5 | Windows runtime, current eight behaviors, interaction and personalization | Accepted on owner desktop |
 | 6 | Performance and distribution | Optimization cycle closed with mixed memory results; distribution/signing pending |
 | 7 | Shared character runtime | Core, behavior, raster, geometry and host/session CI passed; Qt source and frozen host CI passed; local evaluation build and dependency audit candidate; redistribution review open |
-| 8 | Linux (X11 and Wayland separately) | Active: X11 implementation candidate; Wayland pending |
+| 8 | Linux (X11 and Wayland separately) | X11 virtual CI PASS; native GNOME 46 Wayland candidate; physical acceptance pending |
 | 9 | macOS AppKit adaptation | Pending |
 | 10 | Advanced anatomical animations | Pending |
 | 11 | Custom pet platform | Pending |
@@ -41,7 +41,7 @@ Maintain upstream tests and existing character contracts. Add platform-neutral v
 
 ## Next work
 
-1. Deliver Linux X11 source preview and validate on physical Zorin OS.
-2. Handle Wayland separately; no automatic session or security changes.
+1. Deliver GNOME 46 Wayland preview for the owner's current session; X11 virtual CI passed.
+2. Validate GNOME extension lifecycle on a real desktop with explicit enablement; no automatic session or security changes.
 3. Keep distribution/signing and third-party redistribution review open in parallel (0.3.x milestone deferred, not complete).
 4. Defer residual Windows seam refinement to the advanced animation milestone; no repeated Windows CPU/RAM tests unless a material regression is observed.
