@@ -75,3 +75,7 @@ Explicit 60-second process resource sampling with cancel and in-memory read-only
 ## OP-006 final owner acceptance — 2026-12-16
 
 v0.1.0-alpha.10: 12/12 functional groups PASS by owner report, including subsequent startup confirmation and four 60-second diagnostic samples. SmartScreen warning persists. See [OP-006 baseline](WINDOWS_OP006_BASELINE.md). Performance improvement and trusted signing remain open; new versions require regression acceptance.
+
+## OP-007 owner acceptance
+
+v0.2.0-alpha.11: all seven owner checklist items PASS, including contour fix, walk/edge turning, eight-state demo and four resource measurements. CPU improved in all four sampled states; private memory maxima decreased, while Walk/Sleep working-set maxima increased. Functional PASS, performance PARTIAL. See [OP-007 results](WINDOWS_OP007_RESULTS.md).

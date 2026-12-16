@@ -1,6 +1,6 @@
 # Boncuk development plan
 
-**Status:** Windows v0.1.0-alpha.10 owner-accepted (OP-006, 12/12 functional tests). Shared runtime reference infrastructure is available; prioritize visible improvements in the accepted WPF Windows product. Performance batch candidate; trusted signing remains open.
+**Status:** Windows v0.2.0-alpha.11 owner-accepted (OP-007, 7/7; OP-006 baseline 12/12). Shared runtime reference infrastructure is available. CPU improved across all measured states; memory results mixed and optimization PARTIAL. Trusted signing remains open.
 
 ## Product intent
 
@@ -12,7 +12,7 @@ An offline desktop companion inspired by Boncuk, with a reusable character pipel
 | --- | --- | --- |
 | 0 | Foundation | Completed |
 | 1–5 | Windows runtime, current eight behaviors, interaction and personalization | Accepted on owner desktop |
-| 6 | Performance and distribution | Partial; measured baseline, signing pending |
+| 6 | Performance and distribution | Partial; OP-007 CPU improvement, mixed working set; signing pending |
 | 7 | Shared character runtime | Core, behavior, raster, geometry and host/session CI passed; Qt source and frozen host CI passed; local evaluation build and dependency audit candidate; redistribution review open |
 | 8 | Linux (X11 and Wayland separately) | Pending |
 | 9 | macOS AppKit adaptation | Pending |
@@ -43,5 +43,5 @@ Maintain upstream tests and existing character contracts. Add platform-neutral v
 
 1. Core export verified against the existing DeskLoaf schema and accepted source pixels.
 2. Validate the eight-state portable extension, then implement native loaders and scheduler adapters without inventing missing anatomical transition art.
-3. Validate the WPF performance batch against the measured baseline. Keep the experimental Qt host separate and reuse shared runtime for Linux feasibility; group work into testable product milestones.
+3. OP-007 functional regression accepted; investigate walk rendering and working-set results with controlled measurements before any further optimization. Keep the experimental Qt host separate and reuse shared runtime for Linux feasibility; group work into testable product milestones.
 4. Keep trusted signing and asset rights review as separate release gates.
