@@ -130,7 +130,13 @@ namespace Boncuk {
             var screens = Forms.Screen.AllScreens;
             monitorIds = new[] {"Primary"}.Concat(screens.Select(s => s.DeviceName)).ToArray();
             string[] labels = new[] {"Primary display (automatic)"}.Concat(screens.Select(s => s.DeviceName + " (" + s.Bounds.Width + " x " + s.Bounds.Height + ")")).ToArray();
-            monitor = Choice("Display", labels, Array.IndexOf(monitorIds, current.Monitor));
+            int selectedMonitor = Array.FindIndex(monitorIds, id => String.Equals(id,current.Monitor,StringComparison.OrdinalIgnoreCase));
+            if (selectedMonitor < 0) {
+                selectedMonitor = monitorIds.Length;
+                monitorIds = monitorIds.Concat(new[] { current.Monitor }).ToArray();
+                labels = labels.Concat(new[] { current.Monitor + " (unavailable; primary fallback)" }).ToArray();
+            }
+            monitor = Choice("Display", labels, selectedMonitor);
             topmost = new CheckBox { Content = "Keep Boncuk above other windows", IsChecked = current.AlwaysOnTop, Margin = new Thickness(0,12,0,8) };
             reaction = new CheckBox { Content = "React when clicked", IsChecked = current.ClickReaction, Margin = new Thickness(0,0,0,12) };
             fullscreen = new CheckBox { Content = "Hide during fullscreen applications (experimental)", IsChecked = current.HideInFullscreen, Margin = new Thickness(0,0,0,12) };
