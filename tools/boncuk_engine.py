@@ -22,6 +22,7 @@ class Snapshot:
     transition_id: int
     transition_elapsed_ms: float
     transition_duration_ms: float
+    direction: int
 
 
 @dataclass(frozen=True)
@@ -33,9 +34,11 @@ class Tick:
 
 class Engine:
     def __init__(self, directory, seed=None):
-        root = Path(directory)
+        root = Path(directory).resolve()
         validate_extended(root)
+        self.root = root
         data = json.loads((root / "boncuk-portable.json").read_text(encoding="utf-8"))
+        self.sheet_hashes = data["sheet_sha256"]
         self.clips = data["animations"]
         self.states = data["states"]
         self.policy = data["behavior"]
@@ -143,7 +146,7 @@ class Engine:
         else:
             index = frame_index(self.clips[clip], self.elapsed)
         return Snapshot(self.mode,self.state,clip,index,self.elapsed,self.transition_id,
-                        self.transition_elapsed,self.transition_duration)
+                        self.transition_elapsed,self.transition_duration,self.direction)
 
     def advance(self, dt_ms, suspended=False):
         """Advance a dispatcher tick; cap at 100 ms like accepted Windows.
