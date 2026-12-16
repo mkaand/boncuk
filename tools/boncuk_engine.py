@@ -22,6 +22,7 @@ class Snapshot:
     transition_id: int
     transition_elapsed_ms: float
     transition_duration_ms: float
+    direction: int
 
 
 @dataclass(frozen=True)
@@ -143,7 +144,7 @@ class Engine:
         else:
             index = frame_index(self.clips[clip], self.elapsed)
         return Snapshot(self.mode,self.state,clip,index,self.elapsed,self.transition_id,
-                        self.transition_elapsed,self.transition_duration)
+                        self.transition_elapsed,self.transition_duration,self.direction)
 
     def advance(self, dt_ms, suspended=False):
         """Advance a dispatcher tick; cap at 100 ms like accepted Windows.
