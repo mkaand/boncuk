@@ -143,11 +143,45 @@ namespace Boncuk {
     // The accepted source PNGs remain intact. A small, reviewed, shared
     // per-frame mask removes only the protruding contour pixels on load.
     internal static class WalkContour {
+        private static bool SeamRegion(int x, int y) {
+            return (x>=65 && x<=125 && y>=122 && y<=151) ||
+                (x>=145 && x<=201 && y>=110 && y<=151) ||
+                (x>=30 && x<=50 && y>=100 && y<=130);
+        }
+        private static int SoftenSeamColors(byte[] pixels) {
+            const int w=240, h=176;
+            var source = (byte[])pixels.Clone();
+            var inner = new bool[w*h];
+            int changed=0;
+            for (int y=1;y<h-1;y++) for (int x=1;x<w-1;x++) {
+                bool opaque = true;
+                for (int dy=-1;dy<=1;dy++) for (int dx=-1;dx<=1;dx++)
+                    if (source[((y+dy)*w+x+dx)*4+3] != 255) opaque=false;
+                inner[y*w+x]=opaque;
+            }
+            for (int y=100;y<=151;y++) for (int x=30;x<=201;x++) {
+                if (!SeamRegion(x,y)) continue;
+                int index=y*w+x, pos=index*4;
+                if (source[pos+3]!=255 || source[pos+2]>=145 || inner[index]) continue;
+                int best=-1, bestDistance=17;
+                for (int dy=-4;dy<=4;dy++) for (int dx=-4;dx<=4;dx++) {
+                    int distance=dx*dx+dy*dy, donor=(y+dy)*w+x+dx;
+                    if (distance<=0 || distance>=bestDistance || !inner[donor] ||
+                        source[donor*4+2]<Math.Max(150,source[pos+2]+20)) continue;
+                    best=donor*4; bestDistance=distance;
+                }
+                if (best>=0) {
+                    for (int k=0;k<3;k++) pixels[pos+k]=(byte)((source[pos+k]+2*source[best+k]+1)/3);
+                    changed++;
+                }
+            }
+            return changed;
+        }
         internal static void Apply(BitmapSource[] frames) {
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Boncuk.WalkContourMask")) {
                 if (stream == null) throw new InvalidDataException("Missing walk contour mask");
                 using (var reader = new StreamReader(stream)) {
-                    int total = 0;
+                    int total = 0, retinted = 0;
                     byte[] pixels = new byte[240*176*4];
                     byte[] premultiplied = new byte[pixels.Length];
                     for (int i = 0; i < frames.Length; i++) {
@@ -163,8 +197,8 @@ namespace Boncuk {
                         for (int j = 0; j < mask.Length; j += 2) {
                             int index = mask[j] + (mask[j+1]<<8);
                             int x = index % 240, y = index / 240;
-                            bool allowed = (x>=65 && x<=120 && y>=122 && y<=145) ||
-                                (x>=155 && x<=195 && y>=113 && y<=143) ||
+                            bool allowed = (x>=65 && x<=125 && y>=122 && y<=151) ||
+                                (x>=145 && x<=201 && y>=110 && y<=151) ||
                                 (x>=30 && x<=50 && y>=100 && y<=130);
                             if (!allowed || index <= previous || pixels[index*4+3] == 0)
                                 throw new InvalidDataException("Invalid contour pixel");
@@ -172,11 +206,12 @@ namespace Boncuk {
                             Array.Clear(pixels,index*4,4);
                             total++;
                         }
+                        retinted += SoftenSeamColors(pixels);
                         var bitmap = BitmapSource.Create(240,176,original.DpiX,original.DpiY,
                             PixelFormats.Bgra32,null,pixels,240*4);
                         bitmap.Freeze(); frames[i] = SpritePixels.Flatten(bitmap,premultiplied);
                     }
-                    if (reader.ReadLine() != null || total != 544) throw new InvalidDataException("Unexpected walk contour inventory");
+                    if (reader.ReadLine() != null || total != 707 || retinted != 1559) throw new InvalidDataException("Unexpected walk contour inventory");
                 }
             }
         }

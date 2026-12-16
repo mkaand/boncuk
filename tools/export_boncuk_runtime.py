@@ -39,14 +39,56 @@ def contour_indices(source=SOURCE):
             raise ValueError("unordered or duplicate contour pixel")
         for index in indices:
             y,x = divmod(index,240)
-            if not ((65<=x<=120 and 122<=y<=145) or
-                    (155<=x<=195 and 113<=y<=143) or
+            if not ((65<=x<=125 and 122<=y<=151) or
+                    (145<=x<=201 and 110<=y<=151) or
                     (30<=x<=50 and 100<=y<=130)):
                 raise ValueError("contour pixel outside reviewed region")
         rows.append(indices)
-    if sum(map(len,rows)) != 544:
+    if sum(map(len,rows)) != 707:
         raise ValueError("unexpected contour inventory")
     return rows
+
+
+def seam_region(x, y):
+    return ((65<=x<=125 and 122<=y<=151) or
+            (145<=x<=201 and 110<=y<=151) or
+            (30<=x<=50 and 100<=y<=130))
+
+
+def soften_seam_colors(image):
+    """Retint dark opaque boundary pixels using a nearby opaque interior donor.
+    Read all colors from the unchanged input; never change alpha or ground rows.
+    """
+    original = image.load()
+    corrected = image.copy()
+    target = corrected.load()
+    width, height = image.size
+    inner = bytearray(width*height)
+    for y in range(1,height-1):
+        for x in range(1,width-1):
+            inner[y*width+x] = all(original[x+dx,y+dy][3] == 255
+                                  for dy in (-1,0,1) for dx in (-1,0,1))
+    for y in range(100,152):
+        for x in range(30,202):
+            if not seam_region(x,y):
+                continue
+            rgba = original[x,y]
+            if rgba[3] != 255 or rgba[0] >= 145 or inner[y*width+x]:
+                continue
+            best = None
+            best_distance = 17
+            for dy in range(-4,5):
+                for dx in range(-4,5):
+                    distance = dx*dx + dy*dy
+                    if not 0 < distance < best_distance or not inner[(y+dy)*width+x+dx]:
+                        continue
+                    donor = original[x+dx,y+dy]
+                    if donor[0] < max(150,rgba[0]+20):
+                        continue
+                    best_distance, best = distance, donor
+            if best is not None:
+                target[x,y] = tuple((rgba[i]+2*best[i]+1)//3 for i in range(3))+(255,)
+    return corrected
 
 
 def clean_walk_frame(image, indices):
@@ -56,7 +98,7 @@ def clean_walk_frame(image, indices):
         if corrected.getpixel((x,y))[3] == 0:
             raise ValueError("contour pixel already transparent")
         corrected.putpixel((x,y),(0,0,0,0))
-    return corrected
+    return soften_seam_colors(corrected)
 
 
 def export(output, source=SOURCE, extended=False):
@@ -126,7 +168,8 @@ def export(output, source=SOURCE, extended=False):
         "scope": "DeskLoaf core compatibility only",
         "sourceGitBlobSha1": hashes,
         "walkContourMaskSha256": hashlib.sha256((source / "walk-contour-mask.txt").read_bytes()).hexdigest(),
-        "walkContourRemovedPixels": 544,
+        "walkContourRemovedPixels": 707,
+        "walkSeamColorMethod": "opaque-edge-nearest-interior-two-thirds-v1",
         "exportedClips": sorted(animations),
         "pending": ["sleep/loaf transition sets", "stretch", "belly", "groom", "box", "shared native loaders"]
     })
