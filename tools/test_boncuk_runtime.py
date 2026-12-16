@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from PIL import Image, ImageOps
-from export_boncuk_runtime import export, SOURCE, contour_indices
+from export_boncuk_runtime import export, SOURCE, contour_indices, soften_seam_colors, seam_region
 from validate_runtime import validate
 
 
@@ -31,6 +31,8 @@ class BoncukRuntimeTest(unittest.TestCase):
                                     y,x = divmod(pos,240)
                                     self.assertGreater(expected.getpixel((x,y))[3],0)
                                     expected.putpixel((x,y),(0,0,0,0))
+                            if walk:
+                                expected = soften_seam_colors(expected)
                             if name == "walk-left":
                                 expected = ImageOps.mirror(expected)
                             self.assertEqual(atlas.crop(frame["rect"]).tobytes(), expected.tobytes())
@@ -40,6 +42,26 @@ class BoncukRuntimeTest(unittest.TestCase):
             self.assertEqual({p.name for p in (out / "sheets").iterdir()}, {"walk-right.png","walk-left.png","seated-idle.png"})
             with self.assertRaisesRegex(ValueError, "fresh output"):
                 export(out)
+
+    def test_seam_color_preserves_alpha_and_protected_pixels(self):
+        changes = 0
+        for i, indices in enumerate(contour_indices()):
+            with Image.open(SOURCE / f"frames/{i:02d}.png") as src:
+                original = src.convert("RGBA")
+            for pos in indices:
+                y,x = divmod(pos,240)
+                original.putpixel((x,y),(0,0,0,0))
+            cleaned = soften_seam_colors(original)
+            self.assertEqual(original.getchannel("A").tobytes(),cleaned.getchannel("A").tobytes())
+            for pos,(old,new) in enumerate(zip(original.getdata(),cleaned.getdata())):
+                if old == new:
+                    continue
+                y,x = divmod(pos,240)
+                self.assertTrue(seam_region(x,y))
+                self.assertEqual(old[3],255)
+                self.assertGreater(new[0],old[0])
+                changes += 1
+        self.assertEqual(changes,1559)
 
     def test_tamper_rejected_before_output(self):
         with tempfile.TemporaryDirectory() as temp:
