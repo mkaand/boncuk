@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0-alpha.1
+
+- Close the Windows 0.2.x development milestone at owner direction with residual minor seam artifacts explicitly deferred, not marked visual PASS. Preserve the accepted performance improvements and the v0.2.0-alpha.13 reference tag; no stable signed release claimed.
+- Reuse shared Qt host for Linux X11, with visible control-window fallback if no system tray is available. Explicitly reject native Wayland rather than promise unsupported global overlay placement.
+- Add real XCB backend smoke via Xvfb, source preview artifact and isolated launcher. Physical Zorin acceptance pending. Windows runtime code unchanged; v0.3.x distribution/signing remains open in parallel.
+
 ## 0.2.0-alpha.13
 
 - Owner reports residual light-background seam artifacts in alpha.12; OP-008 visual acceptance FAIL. Extend the existing fixed contour mask with 163 additional pixels identified by radius-five disk opening of the alpha silhouette, restricted to lower-body seam regions and dark or partially transparent pixels. Total 707 cleared pixels across the original 24 frames. No change to paw/ground rows, source PNGs, cadence or performance code. Physical acceptance pending.

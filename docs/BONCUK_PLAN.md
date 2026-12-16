@@ -1,6 +1,6 @@
 # Boncuk development plan
 
-**Status:** Windows v0.2.0-alpha.11 owner-accepted (OP-007, 7/7; OP-006 baseline 12/12). Shared runtime reference infrastructure is available. CPU improved across all measured states; memory results mixed and optimization PARTIAL. Trusted signing remains open.
+**Status:** Windows 0.2.x development milestone closed at owner direction, using v0.2.0-alpha.13 as unsigned reference. Residual minor contour defect deferred, not visual PASS. OP-008 CPU/memory improvements recorded. Active milestone: Linux X11 preview. Trusted signing and redistribution review remain open.
 
 ## Product intent
 
@@ -12,9 +12,9 @@ An offline desktop companion inspired by Boncuk, with a reusable character pipel
 | --- | --- | --- |
 | 0 | Foundation | Completed |
 | 1–5 | Windows runtime, current eight behaviors, interaction and personalization | Accepted on owner desktop |
-| 6 | Performance and distribution | Partial; OP-007 CPU improvement, mixed working set; signing pending |
+| 6 | Performance and distribution | Optimization cycle closed with mixed memory results; distribution/signing pending |
 | 7 | Shared character runtime | Core, behavior, raster, geometry and host/session CI passed; Qt source and frozen host CI passed; local evaluation build and dependency audit candidate; redistribution review open |
-| 8 | Linux (X11 and Wayland separately) | Pending |
+| 8 | Linux (X11 and Wayland separately) | Active: X11 implementation candidate; Wayland pending |
 | 9 | macOS AppKit adaptation | Pending |
 | 10 | Advanced anatomical animations | Pending |
 | 11 | Custom pet platform | Pending |
@@ -41,7 +41,7 @@ Maintain upstream tests and existing character contracts. Add platform-neutral v
 
 ## Next work
 
-1. Core export verified against the existing DeskLoaf schema and accepted source pixels.
-2. Validate the eight-state portable extension, then implement native loaders and scheduler adapters without inventing missing anatomical transition art.
-3. OP-007 functional regression accepted; validate the final WPF rendering batch (premultiplied sprite materialization, batched position updates, richer memory diagnostics) against the OP-007 baseline, then move to v0.2.0 acceptance without further infrastructure-only alphas. Keep the experimental Qt host separate and reuse shared runtime for Linux feasibility; group work into testable product milestones.
-4. Keep trusted signing and asset rights review as separate release gates.
+1. Deliver Linux X11 source preview and validate on physical Zorin OS.
+2. Handle Wayland separately; no automatic session or security changes.
+3. Keep distribution/signing and third-party redistribution review open in parallel (0.3.x milestone deferred, not complete).
+4. Defer residual Windows seam refinement to the advanced animation milestone; no repeated Windows CPU/RAM tests unless a material regression is observed.

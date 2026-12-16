@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.2.0--alpha.13-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.4.0--alpha.1-orange)](VERSION)
 [![Windows CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -95,3 +95,7 @@ See the [development plan](docs/BONCUK_PLAN.md) and [changelog](CHANGELOG.md).
 The [MIT license](LICENSE) covers source code, with upstream copyright notices preserved. The inherited [Yoko artwork terms](LICENSE-ASSETS.md) are separate; Yoko artwork is not shipped in Boncuk Windows packages. Original Boncuk pixel art is publicly viewable by owner authorization; a separate standalone artwork reuse license has not yet been chosen. Real reference photographs and videos remain private.
 
 Feedback and contributions are welcome through GitHub pull requests.
+
+## Linux X11 preview
+
+The Windows WPF optimization milestone is closed with a known minor contour imperfection deferred at the owner's direction. The unsigned v0.2.0-alpha.13 remains the Windows milestone reference. Distribution/signing (v0.3.x) stays open; Linux development proceeds without waiting for it. See [Linux X11 source preview](docs/LINUX_X11_PREVIEW.md). Wayland and physical Linux acceptance remain pending.
