@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-alpha.9
+
+- Record the successful alpha.8 frozen smoke and actual dependency audit gaps. Add a binary inventory with file hashes and preliminary component families; it never grants redistribution clearance.
+- Add an isolated local Windows build script using a fresh output directory and Python 3.12 virtual environment, and exercise that same entrypoint in CI. No startup registration or security-policy changes.
+- Keep frozen binary publication blocked pending exact corresponding source, notices, replacement/relink verification and dependency rights/security review. Accepted WPF code and artwork unchanged.
+
 ## 0.2.0-alpha.8
 
 - Add a pinned PyInstaller one-directory build candidate for the experimental Qt Windows host; discover its runtime relative to the executable rather than the working directory.
