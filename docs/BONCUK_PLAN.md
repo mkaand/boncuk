@@ -13,7 +13,7 @@ An offline desktop companion inspired by Boncuk, with a reusable character pipel
 | 0 | Foundation | Completed |
 | 1–5 | Windows runtime, current eight behaviors, interaction and personalization | Accepted on owner desktop |
 | 6 | Performance and distribution | Partial; measured baseline, signing pending |
-| 7 | Shared character runtime | Core export CI passed; eight-state portable extension candidate |
+| 7 | Shared character runtime | Core and eight-state extension CI passed; reference behavior engine candidate |
 | 8 | Linux (X11 and Wayland separately) | Pending |
 | 9 | macOS AppKit adaptation | Pending |
 | 10 | Advanced anatomical animations | Pending |

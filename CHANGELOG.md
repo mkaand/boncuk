@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-alpha.3
+
+- Implement a renderer-neutral Python reference engine reading the validated portable v1 package. Support automatic, demo and manual playback, activity preferences, click reaction, direction and suspension.
+- Preserve 30 ms walk frame timing and exact cycle-boundary exits; expose individual stride counts and transition progress for platform adapters. Cap dispatcher ticks at 100 ms as in the Windows reference.
+- Test deterministic seeded behavior, all eight states, interruption and transition timing, manual holds and invalid inputs. Python RNG sequences are not identical to .NET. Raster blending, screen geometry, native loaders and physical acceptance remain pending.
+- Existing Windows runtime and original artwork are unchanged.
+
 ## 0.2.0-alpha.2
 
 - Add opt-in Boncuk portable v1 extension with eight behavior states and nine clips (both walk directions plus seven rest states). Retain the upstream three-clip runtime unchanged.
