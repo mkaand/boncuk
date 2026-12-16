@@ -209,8 +209,42 @@ jobs:
           path: ${{ runner.temp }}/boncuk-portable/
           if-no-files-found: error
 
+  windows-shared-host:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install isolated experimental host dependencies
+        run: python -m pip install -r tools/requirements-qt-host.txt
+      - name: Build and exercise experimental Qt host offscreen
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dist = Join-Path $env:RUNNER_TEMP 'boncuk-shared-host'
+          New-Item -ItemType Directory -Path $dist | Out-Null
+          $runtime = Join-Path $dist 'runtime'
+          python tools/export_boncuk_runtime.py $runtime --extended
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime export failed' }
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          python tools/boncuk_qt_host.py $runtime --smoke
+          if ($LASTEXITCODE -ne 0) { throw 'Qt offscreen smoke failed' }
+          $files = @('boncuk_qt_host.py','boncuk_session.py','boncuk_geometry.py','boncuk_engine.py','boncuk_renderer.py','boncuk_extended_runtime.py','requirements-qt-host.txt','requirements.txt')
+          foreach ($file in $files) { Copy-Item (Join-Path 'tools' $file) $dist }
+          Copy-Item LICENSE,LICENSE-ASSETS.md,VERSION $dist
+          Copy-Item docs/WINDOWS_SHARED_HOST.md (Join-Path $dist 'README.md')
+          python (Join-Path $dist 'boncuk_qt_host.py') $runtime --smoke
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged host smoke failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Boncuk-Windows-Shared-Host-experimental
+          path: ${{ runner.temp }}/boncuk-shared-host/
+          if-no-files-found: error
+
   tag-alpha:
-    needs: [windows-preview, shared-runtime]
+    needs: [windows-preview, shared-runtime, windows-shared-host]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

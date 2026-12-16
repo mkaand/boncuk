@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-alpha.7
+
+- Connect the portable session to an experimental Qt Windows host: translucent overlay, tray, logical display work areas, pointer input, modes, size and activity.
+- Add isolated pinned dependencies and Windows-runner offscreen smoke tests of the source package. No new dependency in the accepted standalone WPF EXE.
+- Native interactive Windows acceptance, persistence, single instance, fullscreen, startup and live performance reporting remain pending for this host. No system changes or auto-installation.
+
 ## 0.2.0-alpha.6
 
 - Add a platform-neutral host protocol and desktop session with monotonic tick handling, pause/resume, independent manual/fullscreen hide and explicit close.
