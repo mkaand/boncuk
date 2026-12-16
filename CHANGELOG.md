@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0-alpha.2
+
+- Owner's Zorin session is Wayland. Add a GNOME Shell 46 extension preview, using shared corrected sprite frames and metadata with a small JavaScript behavior adapter. No session switch or Python/Qt runtime required for this extension.
+- Add primary-monitor overlay and paw menu (Auto, Demo, eight poses, size, pause, hide), explicit cleanup and package/timing CI. Actual compositor execution and physical acceptance are pending. Direct transitions, no drag/click, no rest mirroring or secondary monitor selection in this initial preview.
+
 ## 0.4.0-alpha.1
 
 - Close the Windows 0.2.x development milestone at owner direction with residual minor seam artifacts explicitly deferred, not marked visual PASS. Preserve the accepted performance improvements and the v0.2.0-alpha.13 reference tag; no stable signed release claimed.
