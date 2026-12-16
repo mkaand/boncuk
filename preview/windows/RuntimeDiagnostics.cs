@@ -61,13 +61,16 @@ namespace Boncuk {
         private int samples;
         private long wsMin = long.MaxValue, wsMax, privateMin = long.MaxValue, privateMax;
         private double cpuMs;
+        private readonly long startAnimationTicks, startSpriteUpdates;
+        private long animationTicks, spriteUpdates;
         internal double ElapsedSeconds { get { return clock.Elapsed.TotalSeconds; } }
-        internal RuntimeSample(string state) {
-            initialState = state;
-            try { process.Refresh(); startCpu = process.TotalProcessorTime; Capture(state); }
+        internal RuntimeSample(string state, long ticks, long updates) {
+            initialState = state; startAnimationTicks = ticks; startSpriteUpdates = updates;
+            try { process.Refresh(); startCpu = process.TotalProcessorTime; Capture(state,ticks,updates); }
             catch { process.Dispose(); throw; }
         }
-        internal void Capture(string state) {
+        internal void Capture(string state, long ticks, long updates) {
+            animationTicks = ticks - startAnimationTicks; spriteUpdates = updates - startSpriteUpdates;
             process.Refresh();
             long ws = process.WorkingSet64, pv = process.PrivateMemorySize64;
             cpuMs = (process.TotalProcessorTime - startCpu).TotalMilliseconds;
@@ -92,6 +95,9 @@ namespace Boncuk {
                 "logical_processors=" + processors.ToString(CultureInfo.InvariantCulture),
                 "cpu_total_ms=" + Number(cpuMs),
                 "cpu_percent_all_logical_processors=" + Number(CpuPercent(cpuMs,seconds*1000,processors)),
+                "animation_ticks=" + animationTicks.ToString(CultureInfo.InvariantCulture),
+                "sprite_updates=" + spriteUpdates.ToString(CultureInfo.InvariantCulture),
+                "animation_ticks_per_second=" + Number(seconds > 0 ? animationTicks/seconds : 0),
                 "working_set_min_mib=" + Number(wsMin/1048576.0),
                 "working_set_max_mib=" + Number(wsMax/1048576.0),
                 "private_min_mib=" + Number(privateMin/1048576.0),
