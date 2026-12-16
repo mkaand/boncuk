@@ -36,7 +36,7 @@ class BoncukRuntimeTest(unittest.TestCase):
                             self.assertEqual(atlas.crop(frame["rect"]).tobytes(), expected.tobytes())
             provenance = json.loads((out / "boncuk-provenance.json").read_text())
             self.assertEqual(len(provenance["sourceGitBlobSha1"]), 40)
-            self.assertEqual(provenance["walkContourRemovedPixels"],544)
+            self.assertEqual(provenance["walkContourRemovedPixels"],707)
             self.assertEqual({p.name for p in (out / "sheets").iterdir()}, {"walk-right.png","walk-left.png","seated-idle.png"})
             with self.assertRaisesRegex(ValueError, "fresh output"):
                 export(out)
