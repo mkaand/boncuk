@@ -1,0 +1,99 @@
+"""Export Boncuk's accepted core clips to the existing DeskLoaf runtime contract.
+
+Only original Boncuk assets are read. No upstream demo art is copied.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from PIL import Image, ImageOps
+from validate_runtime import validate
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "preview" / "windows"
+SIZE = (240, 176)
+
+
+def git_blob(data):
+    return hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+
+
+def export(output, source=SOURCE):
+    source, output = Path(source), Path(output)
+    if output.exists():
+        raise ValueError("choose a fresh output directory")
+    manifest = json.loads((source / "asset-manifest.json").read_text(encoding="utf-8"))
+    if (manifest["width"], manifest["height"]) != SIZE or manifest["walkFrameMs"] != 30 or manifest["walkDistanceDIP"] != 2:
+        raise ValueError("accepted gait metadata mismatch")
+    expected = {f"frames/{i:02d}.png" for i in range(24)}
+    expected |= {f"rest/{name}-{i:02d}.png" for name, count in
+                 [("seated",2),("loaf",2),("sleep",4),("stretch",1),("belly",1),("groom",4),("box",2)]
+                 for i in range(count)}
+    hashes = manifest["gitBlobSha1"]
+    if set(hashes) != expected:
+        raise ValueError("unexpected source asset inventory")
+    images = {}
+    for name in sorted(expected):
+        path = source / name
+        if git_blob(path.read_bytes()) != hashes[name]:
+            raise ValueError(f"asset hash mismatch: {name}")
+        with Image.open(path) as image:
+            if image.size != SIZE:
+                raise ValueError(f"canvas mismatch: {name}")
+            rgba = image.convert("RGBA")
+            if rgba.getchannel("A").getextrema()[0] != 0:
+                raise ValueError(f"missing transparency: {name}")
+            images[name] = rgba
+    output.mkdir(parents=True, exist_ok=False)
+    (output / "sheets").mkdir()
+    animations = {}
+
+    def sheet(name, frames, durations):
+        columns = min(6, len(frames))
+        rows = (len(frames) + columns - 1) // columns
+        w, h = SIZE
+        atlas = Image.new("RGBA", (w * columns, h * rows))
+        records = []
+        for i, (frame, duration) in enumerate(zip(frames, durations)):
+            x, y = i % columns * w, i // columns * h
+            atlas.paste(frame, (x, y))
+            records.append({"rect": [x, y, x+w, y+h], "duration_ms": duration})
+        relative = f"sheets/{name}.png"
+        atlas.save(output / relative)
+        animations[name] = {"path": relative, "frames": records, "playback": "loop"}
+    right = [images[f"frames/{i:02d}.png"] for i in range(24)]
+    sheet("walk-right", right, [30]*24)
+    sheet("walk-left", [ImageOps.mirror(frame) for frame in right], [30]*24)
+    sheet("seated-idle", [images["rest/seated-00.png"], images["rest/seated-01.png"]], [4800,200])
+    # Window-bottom anchor follows Windows canvas placement; cross-platform
+    # on-screen registration and visual sizing still require acceptance.
+    write_json(output / "runtime.json", {"canvas_size": list(SIZE), "anchor": [120,176], "animations": animations})
+    # Core-only profile: unsupported sleep/yawn choices disabled. The Windows
+    # scheduler is not yet shared and its exact random sequence is not promised.
+    write_json(output / "behavior.json", {
+        "seatedSeconds": [8,18], "sleepSeconds": [20,60],
+        "stretchAfterWakeChance": 0, "yawnCooldownSeconds": 240,
+        "walkCycles": [7,17], "walkSourcePixelsPerSecond": 2 / 0.75 / 0.03,
+        "walkWeight": 100, "sleepWeight": 0, "yawnWeight": 0
+    })
+    write_json(output / "boncuk-provenance.json", {
+        "character": "boncuk", "accepted_source": "v0.1.0-alpha.10",
+        "scope": "DeskLoaf core compatibility only",
+        "sourceGitBlobSha1": hashes,
+        "exportedClips": sorted(animations),
+        "pending": ["sleep/loaf transition sets", "stretch", "belly", "groom", "box", "shared native loaders"]
+    })
+    if validate(output) != 3:
+        raise ValueError("core runtime validation failed")
+    return output
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    print(f"PASS: {export(args.output)}")
