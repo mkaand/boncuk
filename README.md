@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.4.0--alpha.3-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.4.0--alpha.4-orange)](VERSION)
 [![Windows CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -103,3 +103,5 @@ The Windows WPF optimization milestone is closed with a known minor contour impe
 For GNOME 46 Wayland, see the experimental [native GNOME extension](docs/LINUX_GNOME_PREVIEW.md). It is separate from X11 and requires explicit enablement; CI package tests do not prove compositor compatibility.
 
 GNOME Shell 46 / Wayland physical acceptance OP-009: 5/5 PASS for alpha.2. Alpha.3 adds deadline scheduling, activity/display/position controls and a single-command offline installer. See [Linux GNOME preview](docs/LINUX_GNOME_PREVIEW.md).
+
+Alpha.4 GNOME candidate adds bounded alpha-correct pose transitions, local persistent preferences and lock/greeter suspension. Direct drag remains deferred; overlay stays non-interactive.
