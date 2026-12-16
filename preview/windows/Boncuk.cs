@@ -163,8 +163,8 @@ namespace Boncuk {
                         for (int j = 0; j < mask.Length; j += 2) {
                             int index = mask[j] + (mask[j+1]<<8);
                             int x = index % 240, y = index / 240;
-                            bool allowed = (x>=65 && x<=120 && y>=122 && y<=145) ||
-                                (x>=155 && x<=195 && y>=113 && y<=143) ||
+                            bool allowed = (x>=65 && x<=125 && y>=122 && y<=151) ||
+                                (x>=145 && x<=201 && y>=110 && y<=151) ||
                                 (x>=30 && x<=50 && y>=100 && y<=130);
                             if (!allowed || index <= previous || pixels[index*4+3] == 0)
                                 throw new InvalidDataException("Invalid contour pixel");
@@ -176,7 +176,7 @@ namespace Boncuk {
                             PixelFormats.Bgra32,null,pixels,240*4);
                         bitmap.Freeze(); frames[i] = SpritePixels.Flatten(bitmap,premultiplied);
                     }
-                    if (reader.ReadLine() != null || total != 544) throw new InvalidDataException("Unexpected walk contour inventory");
+                    if (reader.ReadLine() != null || total != 707) throw new InvalidDataException("Unexpected walk contour inventory");
                 }
             }
         }
