@@ -3,6 +3,8 @@
 Only original Boncuk assets are read. No upstream demo art is copied.
 """
 import argparse
+import base64
+import struct
 import hashlib
 import json
 from pathlib import Path
@@ -21,6 +23,40 @@ def git_blob(data):
 
 def write_json(path, value):
     path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+
+
+def contour_indices(source=SOURCE):
+    lines = (source / "walk-contour-mask.txt").read_text(encoding="utf-8").splitlines()
+    if len(lines) != 24:
+        raise ValueError("invalid contour frame count")
+    rows = []
+    for line in lines:
+        raw = base64.b64decode(line, validate=True)
+        if not raw or len(raw) % 2 or len(raw) > 80:
+            raise ValueError("invalid contour mask row")
+        indices = struct.unpack("<" + "H"*(len(raw)//2), raw)
+        if tuple(sorted(set(indices))) != indices:
+            raise ValueError("unordered or duplicate contour pixel")
+        for index in indices:
+            y,x = divmod(index,240)
+            if not ((65<=x<=120 and 122<=y<=145) or
+                    (155<=x<=195 and 113<=y<=143) or
+                    (30<=x<=50 and 100<=y<=130)):
+                raise ValueError("contour pixel outside reviewed region")
+        rows.append(indices)
+    if sum(map(len,rows)) != 544:
+        raise ValueError("unexpected contour inventory")
+    return rows
+
+
+def clean_walk_frame(image, indices):
+    corrected = image.copy()
+    for index in indices:
+        y,x = divmod(index,240)
+        if corrected.getpixel((x,y))[3] == 0:
+            raise ValueError("contour pixel already transparent")
+        corrected.putpixel((x,y),(0,0,0,0))
+    return corrected
 
 
 def export(output, source=SOURCE, extended=False):
@@ -49,6 +85,10 @@ def export(output, source=SOURCE, extended=False):
             if rgba.getchannel("A").getextrema()[0] != 0:
                 raise ValueError(f"missing transparency: {name}")
             images[name] = rgba
+    mask = contour_indices(source)
+    for i, indices in enumerate(mask):
+        key = f"frames/{i:02d}.png"
+        images[key] = clean_walk_frame(images[key], indices)
     output.mkdir(parents=True, exist_ok=False)
     (output / "sheets").mkdir()
     animations = {}
@@ -85,6 +125,8 @@ def export(output, source=SOURCE, extended=False):
         "character": "boncuk", "accepted_source": "v0.1.0-alpha.10",
         "scope": "DeskLoaf core compatibility only",
         "sourceGitBlobSha1": hashes,
+        "walkContourMaskSha256": hashlib.sha256((source / "walk-contour-mask.txt").read_bytes()).hexdigest(),
+        "walkContourRemovedPixels": 544,
         "exportedClips": sorted(animations),
         "pending": ["sleep/loaf transition sets", "stretch", "belly", "groom", "box", "shared native loaders"]
     })

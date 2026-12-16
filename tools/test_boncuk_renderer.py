@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from PIL import Image, ImageOps
-from export_boncuk_runtime import export, SOURCE
+from export_boncuk_runtime import export, SOURCE, clean_walk_frame, contour_indices
 from boncuk_engine import Engine
 from boncuk_renderer import Renderer
 
@@ -26,7 +26,7 @@ class RendererTest(unittest.TestCase):
         e.select("Walk",snap=True)
         right=r.render(e.snapshot())
         with Image.open(SOURCE / "frames/00.png") as original:
-            self.assertEqual(right.tobytes(),original.convert("RGBA").tobytes())
+            self.assertEqual(right.tobytes(),clean_walk_frame(original.convert("RGBA"),contour_indices()[0]).tobytes())
         e.set_direction(-1)
         self.assertEqual(r.render(e.snapshot()).tobytes(),ImageOps.mirror(right).tobytes())
         e.select("Seated",snap=True)

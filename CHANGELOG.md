@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-alpha.11
+
+- Correct the owner-reported protruding dark pixels around the walk leg/body seams. Review all 24 original walking frames on white, remove 544 selected contour pixels in limited regions, and retain the original PNGs and asset hashes.
+- Apply the same mask in the standalone WPF loader and shared runtime exporter; both directions preserve 30 ms cadence, two-DIP stride and foot/ground rows. Test exact corrected atlas pixels, mirrored frames and source integrity. Physical visual acceptance remains pending.
+- Include the previously merged Windows performance batch; real CPU/RAM improvements remain to be measured.
+
 ## 0.2.0-alpha.10
 
 - Improve the accepted standalone Windows WPF runtime: schedule ticks at frame or state deadlines, stop animation timers while paused, hidden, dragging or in settings, and independently check visible work-area geometry once per second.

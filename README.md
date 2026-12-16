@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.2.0--alpha.10-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.2.0--alpha.11-orange)](VERSION)
 [![Windows CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -30,7 +30,7 @@ Boncuk is a free, locally running desktop pet inspired by my real cat. This is a
   <img src="preview/windows/rest/box-00.png" alt="Cardboard box" width="150">
 </p>
 
-The original golden, stripe-free Boncuk character includes a 24-frame walk, seated blinking, loaf, subtle sleep breathing, and animated stretch and belly-up poses. Two 12-frame clips are derived locally at startup from the original stretch and belly-up sprites, preserving the ground anchor. All 40 PNGs are tracked with a verified [asset manifest](preview/windows/asset-manifest.json).
+The original golden, stripe-free Boncuk character includes a 24-frame walk, seated blinking, loaf, subtle sleep breathing, and animated stretch and belly-up poses. Two 12-frame clips are derived locally at startup from the original stretch and belly-up sprites, preserving the ground anchor. All 40 original PNGs are tracked with a verified [asset manifest](preview/windows/asset-manifest.json). A reviewed per-frame contour mask removes 544 protruding edge pixels across the 24 walk frames in Windows and shared exports, preserving the source art, paw registration and gait timing.
 
 ## Download and run
 

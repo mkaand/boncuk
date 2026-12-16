@@ -49,3 +49,7 @@ Run: `python -m unittest discover -s tools -p 'test_boncuk*.py' -v`.
 ## Stage 8: Frozen Windows host build candidate
 
 The isolated Windows host job also builds a PyInstaller one-directory executable with pinned build dependencies. It exercises the frozen host offscreen, including executable-relative runtime discovery and missing-runtime rejection. The job records dependency notice inventory and executable/file integrity evidence. Only the audit is uploaded for the frozen build; dependency redistribution review remains open. See [portable host](WINDOWS_SHARED_PORTABLE.md) and [third-party notices](THIRD_PARTY_SHARED_HOST.md). The source-run preview remains available; the accepted WPF application is unaffected.
+
+## Walk contour correction
+
+Starting with alpha.11, both Windows and shared export apply the same reviewed mask to the original 24-frame walk. The core pixel tests expect the original RGBA data except for the 544 explicitly cleared pixels; seated pixels and source Git hashes remain unchanged. Provenance records the mask SHA-256 and count. Physical visual acceptance is pending.

@@ -105,7 +105,50 @@ namespace Boncuk {
                     frames[i] = bitmap;
                 }
             }
+            if (fixtureRoot == null && path == "frames" && prefix == "" && count == WalkCadence.FrameCount)
+                WalkContour.Apply(frames);
             return frames;
+        }
+    }
+
+    // The accepted source PNGs remain intact. A small, reviewed, shared
+    // per-frame mask removes only the protruding contour pixels on load.
+    internal static class WalkContour {
+        internal static void Apply(BitmapSource[] frames) {
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Boncuk.WalkContourMask")) {
+                if (stream == null) throw new InvalidDataException("Missing walk contour mask");
+                using (var reader = new StreamReader(stream)) {
+                    int total = 0;
+                    for (int i = 0; i < frames.Length; i++) {
+                        string line = reader.ReadLine();
+                        if (String.IsNullOrEmpty(line)) throw new InvalidDataException("Missing walk contour row");
+                        byte[] mask = Convert.FromBase64String(line);
+                        if (mask.Length == 0 || mask.Length % 2 != 0 || mask.Length > 80)
+                            throw new InvalidDataException("Invalid walk contour row");
+                        var original = frames[i];
+                        var converted = new FormatConvertedBitmap(original, PixelFormats.Bgra32, null, 0);
+                        byte[] pixels = new byte[240*176*4];
+                        converted.CopyPixels(pixels,240*4,0);
+                        int previous = -1;
+                        for (int j = 0; j < mask.Length; j += 2) {
+                            int index = mask[j] + (mask[j+1]<<8);
+                            int x = index % 240, y = index / 240;
+                            bool allowed = (x>=65 && x<=120 && y>=122 && y<=145) ||
+                                (x>=155 && x<=195 && y>=113 && y<=143) ||
+                                (x>=30 && x<=50 && y>=100 && y<=130);
+                            if (!allowed || index <= previous || pixels[index*4+3] == 0)
+                                throw new InvalidDataException("Invalid contour pixel");
+                            previous = index;
+                            Array.Clear(pixels,index*4,4);
+                            total++;
+                        }
+                        var bitmap = BitmapSource.Create(240,176,original.DpiX,original.DpiY,
+                            PixelFormats.Bgra32,null,pixels,240*4);
+                        bitmap.Freeze(); frames[i] = bitmap;
+                    }
+                    if (reader.ReadLine() != null || total != 544) throw new InvalidDataException("Unexpected walk contour inventory");
+                }
+            }
         }
     }
 
