@@ -430,24 +430,39 @@ namespace Boncuk {
     }
 
     internal sealed class RestFrames {
-        private readonly BitmapSource[] seated, loaf, sleep, stretch, belly, groom, box;
+        private readonly BitmapSource[] seated, loaf, sleep, groom, box;
+        private readonly BitmapSource stretchBase, bellyBase;
+        private BitmapSource[] motion;
+        private PetState motionState;
         internal RestFrames(string path, string fixtureRoot = null) {
             seated = Program.LoadFrames(path, "seated-", 2, fixtureRoot);
             loaf = Program.LoadFrames(path, "loaf-", 2, fixtureRoot);
             sleep = Program.LoadFrames(path, "sleep-", 4, fixtureRoot);
-            stretch = PoseMotion.Build(Program.LoadFrames(path, "stretch-", 1, fixtureRoot)[0], PetState.Stretch);
-            belly = PoseMotion.Build(Program.LoadFrames(path, "belly-", 1, fixtureRoot)[0], PetState.Belly);
+            stretchBase = Program.LoadFrames(path, "stretch-", 1, fixtureRoot)[0];
+            bellyBase = Program.LoadFrames(path, "belly-", 1, fixtureRoot)[0];
             groom = Program.LoadFrames(path, "groom-", 4, fixtureRoot);
             box = Program.LoadFrames(path, "box-", 2, fixtureRoot);
         }
-        internal bool VerifyMotion(bool requireMotion) { return PoseMotion.Verify(stretch, requireMotion) && PoseMotion.Verify(belly, requireMotion); }
+        private BitmapSource[] Motion(PetState state) {
+            if (motion == null || motionState != state) {
+                motion = PoseMotion.Build(state == PetState.Stretch ? stretchBase : bellyBase, state);
+                motionState = state;
+            }
+            return motion;
+        }
+        internal bool VerifyMotion(bool requireMotion) {
+            bool ok = PoseMotion.Verify(Motion(PetState.Stretch), requireMotion) &&
+                PoseMotion.Verify(Motion(PetState.Belly), requireMotion);
+            motion = null;
+            return ok;
+        }
         internal BitmapSource Get(PetState state, int index) {
             switch (state) {
                 case PetState.Seated: return seated[index];
                 case PetState.Loaf: return loaf[index];
                 case PetState.Sleep: return sleep[index];
-                case PetState.Stretch: return stretch[index];
-                case PetState.Belly: return belly[index];
+                case PetState.Stretch: return Motion(state)[index];
+                case PetState.Belly: return Motion(state)[index];
                 case PetState.Groom: return groom[index];
                 case PetState.Box: return box[index];
                 default: throw new InvalidOperationException("Walking uses separate frames.");
