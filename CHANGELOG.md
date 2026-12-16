@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-alpha.4
+
+- Add portable RGBA reference renderer with lazy, hash-checked atlas loading and bounded frame/atlas LRU caches.
+- Resolve both walk directions without double mirroring and mirror rest poses to match facing. Use smoothstep premultiplied blends sampled at 30 ms; preserve the visible raster on interruption and exact endpoints.
+- Test original pixels, facing during transitions, transparent edges, cache limits, interruption and altered atlas rejection. Pillow integer rounding is not byte-identical to WPF.
+- Native desktop adapters and physical performance remain pending. Windows runtime and original art unchanged.
+
 ## 0.2.0-alpha.3
 
 - Implement a renderer-neutral Python reference engine reading the validated portable v1 package. Support automatic, demo and manual playback, activity preferences, click reaction, direction and suspension.
