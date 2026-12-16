@@ -44,3 +44,17 @@ e.setActivity('Active'); assert.equal(e.duration,5850);
 e.setMode('Auto'); assert.equal(e.duration,13500);
 assert.throws(()=>e.setActivity('invalid'));
 console.log('PASS: GNOME package inventory, gait, sleep and eight-state demo; not shell execution');
+
+const {blend}=await import(pathToFileURL(path.join(root,'pixels.js')));
+const {preferences}=await import(pathToFileURL(path.join(root,'preferences.js')));
+const a=Uint8Array.of(255,0,0,255), b=Uint8Array.of(0,0,255,0), out=new Uint8Array(4);
+assert.deepEqual([...blend(a,b,0,out)],[...a]);
+assert.deepEqual([...blend(a,b,1,out)],[...b]);
+assert.deepEqual([...blend(a,b,0.5,out)],[255,0,0,128]);
+assert.deepEqual([...blend(a,Uint8Array.of(0,0,255,255),0.5,out)],[128,0,128,255]);
+assert.deepEqual([...blend(Uint8Array.of(1,2,3,0),b,0.5,out)],[0,0,0,0]);
+assert.throws(()=>blend(a,b,NaN,out));
+assert.deepEqual(preferences({size:125,activity:'Calm',hidden:true,paused:true}),{size:125,activity:'Calm',hidden:true,paused:true});
+assert.deepEqual(preferences({size:999,activity:'unknown',hidden:'true',paused:1,monitor:7}),{size:100,activity:'Normal',hidden:false,paused:false});
+assert.deepEqual(preferences(null),preferences());
+console.log('PASS: blend endpoints, alpha correctness, invalid input and preference defaults');
