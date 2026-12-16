@@ -65,7 +65,7 @@ namespace Boncuk {
                     }
                     if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
                         WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
-                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Transition.SelfTest() || !WalkClock.SelfTest() || !Fullscreen.SelfTest() || !RuntimeSample.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest() || !PoseMotion.SelfTest() || !rest.VerifyMotion(fixtureRoot == null)) return 1;
+                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Behavior.TimingSelfTest() || !Transition.SelfTest() || !WalkClock.SelfTest() || !Fullscreen.SelfTest() || !RuntimeSample.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest() || !PoseMotion.SelfTest() || !rest.VerifyMotion(fixtureRoot == null)) return 1;
                     return 0;
                 }
         }
@@ -170,6 +170,7 @@ namespace Boncuk {
         private int lastIndex = -1;
         private BitmapSource current;
         internal bool Complete { get { return elapsed >= duration; } }
+        internal double NextFrameMs { get { return Math.Max(1, Math.Min(duration - elapsed, 30 - elapsed % 30)); } }
         internal BitmapSource Current {
             get {
                 int index = Math.Min(count - 1, (int)(elapsed / 30.0));
@@ -241,6 +242,7 @@ namespace Boncuk {
     internal sealed class WalkClock {
         internal int Index { get; private set; }
         private double carry;
+        internal double NextFrameMs { get { return Math.Max(1, WalkCadence.Duration(Index) - carry); } }
         internal void Reset() { Index = 0; carry = 0; }
         internal bool Advance(double dt, Behavior behavior, Action step) {
             while (dt > 0) {
@@ -334,6 +336,39 @@ namespace Boncuk {
             if (Mode == PetMode.Manual || Elapsed < duration ||
                 (State == PetState.Walk && !walkCycleBoundary)) return false;
             Enter(Next()); return true;
+        }
+        internal double NextRestMs() {
+            double next = 1000;
+            if (interaction) {
+                next = Elapsed < 350 ? 350-Elapsed : Elapsed < 1200 ? 1200-Elapsed :
+                    Elapsed < 1400 ? 1400-Elapsed : 2400-Elapsed;
+            } else if (State == PetState.Seated || State == PetState.Loaf || State == PetState.Box) {
+                double phase = Elapsed % 5000;
+                next = (phase < 4800 ? 4800 : 5000) - phase;
+            } else if (State == PetState.Sleep) next = 450 - Elapsed % 450;
+            else if (State == PetState.Stretch && Elapsed < 1800) next = 150 - Elapsed % 150;
+            else if (State == PetState.Belly) next = 125 - Elapsed % 125;
+            else if (State == PetState.Groom) {
+                double phase = Elapsed % 2200;
+                next = (phase < 500 ? 500 : phase < 1150 ? 1150 : phase < 1750 ? 1750 : 2200) - phase;
+            }
+            if (Mode != PetMode.Manual) next = Math.Min(next, duration - Elapsed);
+            return Math.Max(1, Math.Min(1000, next));
+        }
+        internal static bool TimingSelfTest() {
+            var b = new Behavior(42);
+            b.Select(PetState.Sleep);
+            if (b.NextRestMs() != 450) return false;
+            b.Advance(449,false);
+            if (b.NextRestMs() != 1 || b.RestIndex() != 0) return false;
+            b.Advance(1,false);
+            if (b.NextRestMs() != 450 || b.RestIndex() != 1) return false;
+            b.Select(PetState.Seated); b.Advance(4750,false);
+            if (b.NextRestMs() != 50) return false;
+            b.Advance(50,false);
+            if (b.NextRestMs() != 200 || b.RestIndex() != 1) return false;
+            b.Select(PetState.Stretch); b.Advance(1800,false);
+            return b.NextRestMs() == 1000 && b.RestIndex() == 0;
         }
         internal int RestIndex() {
             if (interaction) return Elapsed < 350 || (Elapsed >= 1200 && Elapsed < 1400) ? 1 : 0;
@@ -442,7 +477,8 @@ namespace Boncuk {
         private readonly WalkClock walk = new WalkClock();
         private readonly Action walkStep;
         private readonly ScaleTransform facing = new ScaleTransform(1, 1);
-        private readonly DispatcherTimer timer, fullscreenTimer, sampleTimer;
+        private readonly DispatcherTimer timer, fullscreenTimer, sampleTimer, areaTimer;
+        private long animationTicks, spriteUpdates;
         private RuntimeSample sample;
         private string lastReport;
         private readonly Forms.ToolStripMenuItem measureItem, cancelMeasureItem, reportItem;
@@ -543,7 +579,7 @@ namespace Boncuk {
             MouseLeftButtonDown += OnPointerDown;
             MouseMove += OnPointerMove;
             MouseLeftButtonUp += OnPointerUp;
-            LostMouseCapture += delegate { pointerDown = false; dragging = false; clock.Restart(); };
+            LostMouseCapture += delegate { pointerDown = false; dragging = false; RestartAnimation(); };
             timer = new DispatcherTimer(DispatcherPriority.Render);
             timer.Interval = TimeSpan.FromMilliseconds(10);
             timer.Tick += Tick;
@@ -551,8 +587,10 @@ namespace Boncuk {
             fullscreenTimer.Tick += delegate { CheckFullscreen(); };
             sampleTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
             sampleTimer.Tick += delegate { SampleTick(); };
-            Loaded += delegate { displayClock.Reset(); Rect selected = CurrentArea(); Left = selected.Left; Top = selected.Bottom - Height; clock.Restart(); timer.Start(); UpdateFullscreenPolling(); };
-            Closed += delegate { StopMeasurement(); timer.Stop(); fullscreenTimer.Stop(); tray.Visible = false; tray.Dispose(); menu.Dispose(); pawIcon.Dispose(); };
+            areaTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+            areaTimer.Tick += delegate { ClampArea(CurrentArea()); };
+            Loaded += delegate { displayClock.Reset(); Rect selected = CurrentArea(); Left = selected.Left; Top = selected.Bottom - Height; RestartAnimation(); UpdateFullscreenPolling(); };
+            Closed += delegate { StopMeasurement(); timer.Stop(); areaTimer.Stop(); fullscreenTimer.Stop(); tray.Visible = false; tray.Dispose(); menu.Dispose(); pawIcon.Dispose(); };
         }
 
         // WPF's system-DPI transform is used consistently with WinForms
@@ -597,7 +635,7 @@ namespace Boncuk {
         private void StartMeasurement() {
             if (sample != null) return;
             try {
-                sample = new RuntimeSample(SampleState());
+                sample = new RuntimeSample(SampleState(), animationTicks, spriteUpdates);
                 measureItem.Text = "Measuring resources...";
                 measureItem.Enabled = false; cancelMeasureItem.Enabled = true;
                 sampleTimer.Start();
@@ -614,7 +652,7 @@ namespace Boncuk {
         private void SampleTick() {
             if (sample == null) return;
             try {
-                sample.Capture(SampleState());
+                sample.Capture(SampleState(), animationTicks, spriteUpdates);
                 if (sample.ElapsedSeconds >= 60) {
                     lastReport = sample.Report(); reportItem.Enabled = true;
                     StopMeasurement();
@@ -643,7 +681,7 @@ namespace Boncuk {
 
         private void OpenSettings() {
             if (settingsOpen) return;
-            settingsOpen = true; UpdateTimerInterval();
+            settingsOpen = true; RestartAnimation();
             try {
                 var dialog = new SettingsWindow(preferences);
                 if (dialog.ShowDialog() == true) {
@@ -663,18 +701,18 @@ namespace Boncuk {
                     Left = Math.Max(area.Left, Math.Min(Math.Max(area.Left, area.Right - Width), center - Width / 2));
                     Top = area.Bottom - Height;
                 }
-            } finally { settingsOpen = false; clock.Restart(); UpdateTimerInterval(); UpdateFullscreenPolling(); }
+            } finally { settingsOpen = false; RestartAnimation(); UpdateFullscreenPolling(); }
         }
 
         private void ApplyVisibility() {
             if (hidden || autoHidden) {
                 if (IsMouseCaptured) ReleaseMouseCapture();
                 if (IsVisible) Hide();
-                timer.Stop();
+                timer.Stop(); areaTimer.Stop();
             } else {
-                if (!IsVisible) { Show(); displayClock.Reset(); clock.Restart(); }
-                if (!timer.IsEnabled) { clock.Restart(); timer.Start(); }
+                if (!IsVisible) { Show(); displayClock.Reset(); ClampArea(CurrentArea()); }
             }
+            RestartAnimation();
             hideItem.Text = hidden ? "Show Boncuk" : "Hide Boncuk";
         }
         private void CheckFullscreen() {
@@ -697,6 +735,7 @@ namespace Boncuk {
             if (!CaptureMouse()) return;
             pointerDown = true; dragging = false;
             pointerOrigin = PointToScreen(e.GetPosition(this)); dragOrigin = Left;
+            RestartAnimation();
             e.Handled = true;
         }
 
@@ -720,7 +759,7 @@ namespace Boncuk {
             if (!pointerDown) return;
             bool wasDrag = dragging;
             pointerDown = false; dragging = false;
-            ReleaseMouseCapture(); clock.Restart();
+            ReleaseMouseCapture(); RestartAnimation();
             if (!wasDrag && !paused && preferences.ClickReaction && behavior.ReactToPet()) {
                 walk.Reset(); ShowPose();
             }
@@ -730,15 +769,15 @@ namespace Boncuk {
         private void TogglePause() {
             paused = !paused;
             pauseItem.Text = paused ? "Resume" : "Pause";
-            clock.Restart(); UpdateTimerInterval();
+            RestartAnimation();
         }
 
         private void RefreshMode() {
             autoItem.Checked = behavior.Mode == PetMode.Auto;
             demoItem.Checked = behavior.Mode == PetMode.Demo;
-            walk.Reset(); clock.Restart();
+            walk.Reset();
             if (paused || hidden || autoHidden) transition = null;
-            ShowPose();
+            ShowPose(); RestartAnimation();
         }
         private void ChangeMode(PetMode mode) { behavior.SetMode(mode); RefreshMode(); }
         private void SelectPose(PetState state) { behavior.Select(state); RefreshMode(); }
@@ -746,7 +785,7 @@ namespace Boncuk {
         private void AdvanceTransition(double dt) {
             transition.Advance(dt);
             BitmapSource target = transition.Current;
-            if (!Object.ReferenceEquals(sprite.Source, target)) sprite.Source = target;
+            if (!Object.ReferenceEquals(sprite.Source, target)) { sprite.Source = target; spriteUpdates++; }
             if (transition.Complete) transition = null;
         }
         private void ShowPose() {
@@ -760,7 +799,7 @@ namespace Boncuk {
                 displayedState = behavior.State;
             }
             BitmapSource target = transition == null ? next : transition.Current;
-            if (!Object.ReferenceEquals(sprite.Source, target)) sprite.Source = target;
+            if (!Object.ReferenceEquals(sprite.Source, target)) { sprite.Source = target; spriteUpdates++; }
             UpdateTimerInterval();
         }
         private void StepWalk() {
@@ -768,34 +807,44 @@ namespace Boncuk {
             double next = Left + WalkCadence.DistancePerFrame * preferences.Scale * direction;
             if (next >= max) { next = max; direction = -1; }
             else if (next <= stepArea.Left) { next = stepArea.Left; direction = 1; }
-            Left = next;
-            facing.ScaleX = direction;
+            if (Left != next) Left = next;
+            if (facing.ScaleX != direction) facing.ScaleX = direction;
+        }
+        private bool AnimationSuspended { get { return paused || hidden || autoHidden || pointerDown || settingsOpen; } }
+        private void RestartAnimation() {
+            if (!IsLoaded) return;
+            clock.Restart();
+            if (hidden || autoHidden) areaTimer.Stop();
+            else if (!areaTimer.IsEnabled) areaTimer.Start();
+            UpdateTimerInterval();
         }
         private void UpdateTimerInterval() {
-            // No change to the accepted walking clock. Paused/settings states need
-            // only occasional work-area clamping; hidden windows stop the timer.
-            int ms = paused || settingsOpen ? 250 : behavior.State == PetState.Walk || IsTransitioning ? 10 : 50;
-            TimeSpan interval = TimeSpan.FromMilliseconds(ms);
+            if (!IsLoaded || AnimationSuspended) { timer.Stop(); return; }
+            double next = IsTransitioning ? transition.NextFrameMs :
+                behavior.State == PetState.Walk ? walk.NextFrameMs : behavior.NextRestMs();
+            TimeSpan interval = TimeSpan.FromMilliseconds(Math.Max(1, Math.Ceiling(next)));
             if (timer.Interval != interval) timer.Interval = interval;
+            if (!timer.IsEnabled) timer.Start();
         }
-
-        private void Tick(object sender, EventArgs e) {
-            double dt = Math.Min(clock.Elapsed.TotalMilliseconds, 100);
-            clock.Restart();
-            Rect area = CurrentArea();
+        private void ClampArea(Rect area) {
             double max = Math.Max(area.Left, area.Right - Width);
             double ground = area.Bottom - Height;
             double clamped = Math.Max(area.Left, Math.Min(max, Left));
             if (Top != ground) Top = ground;
             if (Left != clamped) Left = clamped;
-            if (paused || hidden || autoHidden || pointerDown || settingsOpen) return;
-            // Keep the pet anchored while the visual bridge plays. Do not consume
-            // behavior time or stride distance during a pose change.
+        }
+        private void Tick(object sender, EventArgs e) {
+            animationTicks++;
+            double limit = IsTransitioning || behavior.State == PetState.Walk ? 100 : 1100;
+            double dt = Math.Min(clock.Elapsed.TotalMilliseconds, limit);
+            clock.Restart();
+            if (AnimationSuspended) { timer.Stop(); return; }
             if (IsTransitioning) {
                 AdvanceTransition(dt); ShowPose(); return;
             }
             if (behavior.State == PetState.Walk) {
-                stepArea = area;
+                stepArea = CurrentArea();
+                ClampArea(stepArea);
                 walk.Advance(dt, behavior, walkStep);
             } else if (behavior.Advance(dt, false)) {
                 walk.Reset();
