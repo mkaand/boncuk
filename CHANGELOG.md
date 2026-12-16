@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0-alpha.13
+
+- Owner reports residual light-background seam artifacts in alpha.12; OP-008 visual acceptance FAIL. Extend the existing fixed contour mask with 163 additional pixels identified by radius-five disk opening of the alpha silhouette, restricted to lower-body seam regions and dark or partially transparent pixels. Total 707 cleared pixels across the original 24 frames. No change to paw/ground rows, source PNGs, cadence or performance code. Physical acceptance pending.
+
 ## 0.2.0-alpha.12
 
 - Materialize compact frozen premultiplied WPF sprites once at load, reuse decode buffers and avoid redundant conversions in transitions and derived poses. Retain the alpha.11 contour mask and original asset hashes. Test exact premultiplied conversion and scratch-buffer independence.
