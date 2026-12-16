@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-alpha.6
+
+- Add a platform-neutral host protocol and desktop session with monotonic tick handling, pause/resume, independent manual/fullscreen hide and explicit close.
+- Coordinate display fallback/reconnection, pointer drag and click reaction, size/activity and always-on-top settings. Fullscreen hiding remains opt-in. Native hosts own fullscreen detection, clocks, capture, persistence and OS windows.
+- Verify session lifecycle using an in-memory fake host, including no catch-up after suspension, no redundant presentation of unchanged frames, monitor fallback and idempotent close. No operating system configuration is changed.
+- Native adapters, packaging and physical platform tests remain pending. Accepted Windows runtime and artwork unchanged.
+
 ## 0.2.0-alpha.5
 
 - Add platform-neutral logical work-area geometry, monitor selection fallback, local physical/logical coordinate conversion, centered resizing and horizontal drag clamping.
