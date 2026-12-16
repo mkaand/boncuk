@@ -14,3 +14,10 @@ The existing DeskLoaf runtime schema is used unchanged: 240×176 canvas, center-
 Output: runtime.json, behavior.json, boncuk-provenance.json, and three transparent sprite sheets. No Yoko assets or private references. The package's artwork is subject to the original Boncuk asset notice; source-code MIT does not grant a separate artwork reuse license.
 
 Upstream requires complete sleep and loaf transition sets, so those clips are deliberately not exported as compatible core clips. Stretch, belly, grooming and box also remain pending portable support. No native loader or Linux/macOS app has been delivered in stage 1. Windows continues to use its unchanged embedded sprites and scheduler. CI validates the portable package and Windows regression checks separately.
+
+## Stage 2: Boncuk portable v1 extension
+
+    python tools/export_boncuk_runtime.py /tmp/boncuk-portable --extended
+    python -m unittest discover -s tools -p 'test_boncuk*runtime.py' -v
+
+The ordinary core export remains available and runtime.json still contains only the upstream-compatible three clips. The extended package adds boncuk-portable.json and six extension atlases (loaf, sleep, stretch, belly, grooming, box). Its eight state definitions reference nine clips, totaling 86 frame entries including both walk directions and 22 derived motion frames. All 40 original Windows PNGs remain unchanged. Stretch plays once for 1800 ms then holds its first frame, belly loops every 1500 ms; both reproduce the Windows inverse coordinate deformation in straight RGBA, not guaranteed byte-identical to WPF premultiplication. Other clips preserve the source pixels exactly. Policy data records alpha.10 timing, weighted autonomous transitions, activity, click reaction and transition durations; actual scheduler adapters are not implemented yet. The sidecar includes SHA-256 sheet hashes and strictly validated paths, clip rectangles and durations. No native Linux/macOS application or cross-platform visual acceptance is implied. CI publishes the core and portable extension separately.
