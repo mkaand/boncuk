@@ -39,12 +39,12 @@ def contour_indices(source=SOURCE):
             raise ValueError("unordered or duplicate contour pixel")
         for index in indices:
             y,x = divmod(index,240)
-            if not ((65<=x<=120 and 122<=y<=145) or
-                    (155<=x<=195 and 113<=y<=143) or
+            if not ((65<=x<=125 and 122<=y<=151) or
+                    (145<=x<=201 and 110<=y<=151) or
                     (30<=x<=50 and 100<=y<=130)):
                 raise ValueError("contour pixel outside reviewed region")
         rows.append(indices)
-    if sum(map(len,rows)) != 544:
+    if sum(map(len,rows)) != 707:
         raise ValueError("unexpected contour inventory")
     return rows
 
@@ -126,7 +126,7 @@ def export(output, source=SOURCE, extended=False):
         "scope": "DeskLoaf core compatibility only",
         "sourceGitBlobSha1": hashes,
         "walkContourMaskSha256": hashlib.sha256((source / "walk-contour-mask.txt").read_bytes()).hexdigest(),
-        "walkContourRemovedPixels": 544,
+        "walkContourRemovedPixels": 707,
         "exportedClips": sorted(animations),
         "pending": ["sleep/loaf transition sets", "stretch", "belly", "groom", "box", "shared native loaders"]
     })
