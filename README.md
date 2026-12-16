@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.4.0--alpha.1-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.4.0--alpha.2-orange)](VERSION)
 [![Windows CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -99,3 +99,5 @@ Feedback and contributions are welcome through GitHub pull requests.
 ## Linux X11 preview
 
 The Windows WPF optimization milestone is closed with a known minor contour imperfection deferred at the owner's direction. The unsigned v0.2.0-alpha.13 remains the Windows milestone reference. Distribution/signing (v0.3.x) stays open; Linux development proceeds without waiting for it. See [Linux X11 source preview](docs/LINUX_X11_PREVIEW.md). Wayland and physical Linux acceptance remain pending.
+
+For GNOME 46 Wayland, see the experimental [native GNOME extension](docs/LINUX_GNOME_PREVIEW.md). It is separate from X11 and requires explicit enablement; CI package tests do not prove compositor compatibility.
