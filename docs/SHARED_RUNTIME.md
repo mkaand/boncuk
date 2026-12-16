@@ -45,3 +45,7 @@ Run: `python -m unittest discover -s tools -p 'test_boncuk*.py' -v`.
 ## Stage 7: Experimental Windows host
 
 `tools/boncuk_qt_host.py` connects the shared session to a Qt widget and tray. A separate Windows CI job installs pinned PySide6 Essentials and Pillow, builds the portable runtime, exercises the host with Qt's offscreen plugin, and publishes a source-run artifact. The existing WPF EXE remains unchanged and independent. See [experimental host](WINDOWS_SHARED_HOST.md) for scope and outstanding native tests. Qt provides logical coordinates; physical mixed-DPI, transparency and tray behavior are not established by the offscreen smoke.
+
+## Stage 8: Frozen Windows host build candidate
+
+The isolated Windows host job also builds a PyInstaller one-directory executable with pinned build dependencies. It exercises the frozen host offscreen, including executable-relative runtime discovery and missing-runtime rejection. The job records dependency notice inventory and executable/file integrity evidence. Only the audit is uploaded for the frozen build; dependency redistribution review remains open. See [portable host](WINDOWS_SHARED_PORTABLE.md) and [third-party notices](THIRD_PARTY_SHARED_HOST.md). The source-run preview remains available; the accepted WPF application is unaffected.
