@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0-alpha.3
+
+- Record OP-009 5/5 physical acceptance of alpha.2 on Zorin GNOME Shell 46.0 Wayland.
+- Add Activity, Display and Position menu controls and deadline-based scheduling for rest poses; walking timing and artwork unchanged. Display selection uses current monitor indices, not stable persistent identifiers.
+- Generate an offline self-contained `.run` installer with embedded ZIP integrity check, GNOME version check, explicit user invocation and no automatic session restart. GNOME caches extension code, so a logout/login is still required to load updates. New features not physically tested; direct drag and pose transition blending remain backlog.
+
 ## 0.4.0-alpha.2
 
 - Owner's Zorin session is Wayland. Add a GNOME Shell 46 extension preview, using shared corrected sprite frames and metadata with a small JavaScript behavior adapter. No session switch or Python/Qt runtime required for this extension.

@@ -14,7 +14,7 @@ export default class Boncuk extends Extension {
     enable() {
         try {
             this._timer=0; this._signals=[]; this._images=new Map();
-            this._hidden=false; this._paused=false; this._size=100;
+            this._hidden=false; this._paused=false; this._size=100; this._monitor=null;
             const [ok,bytes]=GLib.file_get_contents(GLib.build_filenamev([this.path,'frames.json']));
             if (!ok) throw new Error('Missing frame manifest');
             const data=JSON.parse(new TextDecoder().decode(bytes));
@@ -50,6 +50,27 @@ export default class Boncuk extends Extension {
             menu.addMenuItem(sizes);
             for (const size of [75,100,125,150])
                 sizes.menu.addAction(size+'%',()=>{this._size=size;this._refresh();});
+            const activity=new PopupMenu.PopupSubMenuMenuItem('Activity');
+            menu.addMenuItem(activity);
+            for(const level of ['Calm','Normal','Active'])
+                activity.menu.addAction(level,()=>this._engine.setActivity(level));
+            const display=new PopupMenu.PopupSubMenuMenuItem('Display');
+            menu.addMenuItem(display);
+            const rebuildDisplays=()=>{
+                display.menu.removeAll();
+                display.menu.addAction('Primary',()=>{this._monitor=null;this._x=null;this._refresh();});
+                for(const m of Main.layoutManager.monitors)
+                    display.menu.addAction('Display '+(m.index+1),()=>{this._monitor=m.index;this._x=null;this._refresh();});
+            };
+            display.menu.connect('open-state-changed',(_,open)=>{if(open)rebuildDisplays();});
+            const position=new PopupMenu.PopupSubMenuMenuItem('Position');
+            menu.addMenuItem(position);
+            for(const [label,fraction] of [['Left',0],['Center',0.5],['Right',1]])
+                position.menu.addAction(label,()=>{
+                    const a=this._area();
+                    this._x=a.x+Math.max(0,a.width-180*this._size/100)*fraction;
+                    this._refresh();
+                });
             const pause=new PopupMenu.PopupSwitchMenuItem('Pause',false);
             pause.connect('toggled',(_,v)=>{this._paused=v;this._refresh();});
             menu.addMenuItem(pause);
@@ -64,7 +85,9 @@ export default class Boncuk extends Extension {
         } catch(e) { this.disable(); throw e; }
     }
     _area() {
-        return Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+        const monitors=Main.layoutManager.monitors;
+        const index=monitors.some(m=>m.index===this._monitor)?this._monitor:Main.layoutManager.primaryIndex;
+        return Main.layoutManager.getWorkAreaForMonitor(index);
     }
     _place() {
         const a=this._area(), w=180*this._size/100, h=132*this._size/100;
@@ -97,12 +120,17 @@ export default class Boncuk extends Extension {
         this._draw();
         if(this._paused)return;
         this._last=GLib.get_monotonic_time();
-        this._timer=GLib.timeout_add(GLib.PRIORITY_DEFAULT,30,()=>{
+        this._schedule();
+    }
+    _schedule() {
+        this._timer=GLib.timeout_add(GLib.PRIORITY_DEFAULT,this._engine.nextDelay(),()=>{
+            this._timer=0;
             try{
                 const now=GLib.get_monotonic_time();
                 this._engine.advance((now-this._last)/1000,()=>this._step());
                 this._last=now;this._draw();
-                return GLib.SOURCE_CONTINUE;
+                this._schedule();
+                return GLib.SOURCE_REMOVE;
             }catch(e){console.error('Boncuk animation stopped: '+e.message);this._timer=0;this._actor.hide();return GLib.SOURCE_REMOVE;}
         });
     }

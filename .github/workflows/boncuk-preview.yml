@@ -343,6 +343,9 @@ jobs:
           mkdir "$RUNNER_TEMP/gnome-package"
           (cd "$dir" && zip -q -r "$RUNNER_TEMP/gnome-package/Boncuk-GNOME46.zip" .)
           unzip -t "$RUNNER_TEMP/gnome-package/Boncuk-GNOME46.zip"
+          python tools/build_boncuk_gnome_installer.py "$RUNNER_TEMP/gnome-package/Boncuk-GNOME46.zip" "$RUNNER_TEMP/gnome-package/Boncuk-GNOME46.run"
+          bash -n "$RUNNER_TEMP/gnome-package/Boncuk-GNOME46.run"
+          bash "$RUNNER_TEMP/gnome-package/Boncuk-GNOME46.run" --check-only
       - uses: actions/upload-artifact@v4
         with:
           name: Boncuk-Linux-GNOME46-preview
