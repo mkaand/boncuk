@@ -281,8 +281,43 @@ jobs:
             ${{ runner.temp }}/boncuk-shared-frozen/dependency-audit.json
           if-no-files-found: error
 
+  linux-x11-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install virtual X11 and Qt XCB dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libegl1 libgl1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxkbcommon-x11-0
+          python -m pip install -r tools/requirements-qt-host.txt
+      - name: Assemble source preview and exercise XCB lifecycle
+        run: |
+          set -euo pipefail
+          dist="$RUNNER_TEMP/boncuk-linux-x11"
+          mkdir -p "$dist"
+          python tools/export_boncuk_runtime.py "$dist/runtime" --extended
+          cp tools/boncuk_qt_host.py tools/boncuk_session.py tools/boncuk_geometry.py tools/boncuk_engine.py tools/boncuk_renderer.py tools/boncuk_extended_runtime.py tools/requirements-qt-host.txt tools/requirements.txt "$dist/"
+          cp LICENSE LICENSE-ASSETS.md VERSION "$dist/"
+          cp docs/LINUX_X11_PREVIEW.md "$dist/README.md"
+          cp tools/launch_boncuk_linux.sh "$dist/"
+          cd "$dist"
+          xvfb-run -a env QT_QPA_PLATFORM=xcb XDG_SESSION_TYPE=x11 python boncuk_qt_host.py runtime --smoke --require-x11
+          if env XDG_SESSION_TYPE=wayland python boncuk_qt_host.py runtime > wayland-rejection.txt 2>&1; then
+            echo 'Unexpected Wayland acceptance'; exit 1
+          fi
+          grep -q 'native X11 session' wayland-rejection.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Boncuk-Linux-X11-source-preview
+          path: ${{ runner.temp }}/boncuk-linux-x11/
+          if-no-files-found: error
+
   tag-alpha:
-    needs: [windows-preview, shared-runtime, windows-shared-host]
+    needs: [windows-preview, shared-runtime, windows-shared-host, linux-x11-preview]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
