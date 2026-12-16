@@ -89,12 +89,12 @@ class QtHost:
             raise RuntimeError("no primary display")
         areas = {}
         for screen in screens:
-            name = screen.name()
+            name = screen.name() or ("Primary" if len(screens) == 1 else "")
             if not name or name in areas:
                 raise RuntimeError("display identifiers unavailable or ambiguous")
             g = screen.availableGeometry()
             areas[name] = Rect(g.x(),g.y(),g.width(),g.height())
-        return areas, primary.name()
+        return areas, primary.name() or "Primary"
 
     def present(self, image, bounds):
         if image is not self.last_image:
@@ -124,19 +124,19 @@ class QtHost:
         menu.addAction("Demo",lambda: session.set_mode("Demo"))
         animations = menu.addMenu("Animation")
         for state in session.engine.states:
-            animations.addAction(state,lambda s=state: session.select(s))
+            animations.addAction(state,lambda checked=False, s=state: session.select(s))
         sizes = menu.addMenu("Size")
         for size in (75,100,125,150):
-            sizes.addAction(str(size)+"%",lambda n=size: session.resize(n))
+            sizes.addAction(str(size)+"%",lambda checked=False, n=size: session.resize(n))
         activity = menu.addMenu("Activity")
         for level in ("Calm","Normal","Active"):
-            activity.addAction(level,lambda v=level: session.set_activity(v))
+            activity.addAction(level,lambda checked=False, v=level: session.set_activity(v))
         monitors = menu.addMenu("Display")
         def rebuild():
             monitors.clear()
             monitors.addAction("Primary",lambda: session.select_monitor("Primary"))
             for name in self.displays()[0]:
-                monitors.addAction(name,lambda n=name: session.select_monitor(n))
+                monitors.addAction(name,lambda checked=False, n=name: session.select_monitor(n))
         monitors.aboutToShow.connect(rebuild)
         pause = menu.addAction("Pause")
         pause.setCheckable(True)
