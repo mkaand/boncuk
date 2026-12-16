@@ -65,7 +65,7 @@ namespace Boncuk {
                     }
                     if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
                         WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
-                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Behavior.TimingSelfTest() || !Transition.SelfTest() || !WalkClock.SelfTest() || !Fullscreen.SelfTest() || !RuntimeSample.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest() || !PoseMotion.SelfTest() || !rest.VerifyMotion(fixtureRoot == null)) return 1;
+                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Behavior.TimingSelfTest() || !SpritePixels.SelfTest() || !Transition.SelfTest() || !WalkClock.SelfTest() || !Fullscreen.SelfTest() || !RuntimeSample.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest() || !PoseMotion.SelfTest() || !rest.VerifyMotion(fixtureRoot == null)) return 1;
                     return 0;
                 }
         }
@@ -90,6 +90,8 @@ namespace Boncuk {
 
         internal static BitmapSource[] LoadFrames(string path, string prefix, int count, string fixtureRoot = null) {
             var frames = new BitmapSource[count];
+            bool correctWalk = fixtureRoot == null && path == "frames" && prefix == "" && count == WalkCadence.FrameCount;
+            byte[] buffer = new byte[240*176*4];
             for (int i = 0; i < frames.Length; i++) {
                 string name = prefix + i.ToString("D2") + ".png";
                 string file = path + "/" + name;
@@ -102,12 +104,38 @@ namespace Boncuk {
                     if (bitmap.PixelWidth != 240 || bitmap.PixelHeight != 176)
                         throw new InvalidDataException("Unexpected sprite dimensions: " + file);
                     bitmap.Freeze();
-                    frames[i] = bitmap;
+                    frames[i] = correctWalk ? bitmap : SpritePixels.Flatten(bitmap,buffer);
                 }
             }
-            if (fixtureRoot == null && path == "frames" && prefix == "" && count == WalkCadence.FrameCount)
-                WalkContour.Apply(frames);
+            if (correctWalk) WalkContour.Apply(frames);
             return frames;
+        }
+    }
+
+    // Materialize a compact, frozen, premultiplied raster. Do not retain a
+    // PNG decoder or conversion graph behind each frequently displayed image.
+    internal static class SpritePixels {
+        internal static BitmapSource Flatten(BitmapSource source, byte[] buffer) {
+            BitmapSource converted = source.Format == PixelFormats.Pbgra32 ? source :
+                new FormatConvertedBitmap(source, PixelFormats.Pbgra32, null, 0);
+            int stride = source.PixelWidth * 4;
+            if (buffer.Length < stride * source.PixelHeight) throw new ArgumentException("Pixel buffer too small");
+            converted.CopyPixels(buffer, stride, 0);
+            var result = BitmapSource.Create(source.PixelWidth, source.PixelHeight, source.DpiX, source.DpiY,
+                PixelFormats.Pbgra32, null, buffer, stride);
+            result.Freeze();
+            return result;
+        }
+        internal static bool SelfTest() {
+            var source = BitmapSource.Create(2,1,96,96,PixelFormats.Bgra32,null,
+                new byte[] { 200,100,50,128, 1,2,3,0 },8);
+            var expected = new FormatConvertedBitmap(source,PixelFormats.Pbgra32,null,0);
+            byte[] reference = new byte[8], scratch = new byte[8], actual = new byte[8];
+            expected.CopyPixels(reference,8,0);
+            var result = Flatten(source,scratch);
+            Array.Clear(scratch,0,scratch.Length);
+            result.CopyPixels(actual,8,0);
+            return result.IsFrozen && result.Format == PixelFormats.Pbgra32 && reference.SequenceEqual(actual);
         }
     }
 
@@ -119,6 +147,8 @@ namespace Boncuk {
                 if (stream == null) throw new InvalidDataException("Missing walk contour mask");
                 using (var reader = new StreamReader(stream)) {
                     int total = 0;
+                    byte[] pixels = new byte[240*176*4];
+                    byte[] premultiplied = new byte[pixels.Length];
                     for (int i = 0; i < frames.Length; i++) {
                         string line = reader.ReadLine();
                         if (String.IsNullOrEmpty(line)) throw new InvalidDataException("Missing walk contour row");
@@ -127,7 +157,6 @@ namespace Boncuk {
                             throw new InvalidDataException("Invalid walk contour row");
                         var original = frames[i];
                         var converted = new FormatConvertedBitmap(original, PixelFormats.Bgra32, null, 0);
-                        byte[] pixels = new byte[240*176*4];
                         converted.CopyPixels(pixels,240*4,0);
                         int previous = -1;
                         for (int j = 0; j < mask.Length; j += 2) {
@@ -144,7 +173,7 @@ namespace Boncuk {
                         }
                         var bitmap = BitmapSource.Create(240,176,original.DpiX,original.DpiY,
                             PixelFormats.Bgra32,null,pixels,240*4);
-                        bitmap.Freeze(); frames[i] = bitmap;
+                        bitmap.Freeze(); frames[i] = SpritePixels.Flatten(bitmap,premultiplied);
                     }
                     if (reader.ReadLine() != null || total != 544) throw new InvalidDataException("Unexpected walk contour inventory");
                 }
@@ -241,7 +270,8 @@ namespace Boncuk {
                 (from == PetState.Seated && to == PetState.Walk) ? WalkSeatMs : DurationMs;
         }
         private static byte[] Pixels(BitmapSource source) {
-            var b = new FormatConvertedBitmap(source, PixelFormats.Pbgra32, null, 0);
+            BitmapSource b = source.Format == PixelFormats.Pbgra32 ? source :
+                new FormatConvertedBitmap(source, PixelFormats.Pbgra32, null, 0);
             byte[] pixels = new byte[b.PixelWidth * b.PixelHeight * 4];
             b.CopyPixels(pixels, b.PixelWidth * 4, 0);
             return pixels;
