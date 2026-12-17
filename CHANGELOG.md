@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0-alpha.4
+
+- Autonomous mode: avoid selecting the immediately preceding non-seated activity when leaving Seated; retain relative weights of eligible alternatives. Round Sleep, Belly and Groom target durations upward to full animation cycles after activity scaling. Timer jitter can still affect actual display timing. Preserve demo/manual behavior, frame assets and accepted walk cadence.
+- Apply the same rules to WPF, shared Python, GNOME and AppKit engines, with deterministic automated tests. Physical acceptance pending.
+
 ## 0.6.0-alpha.3
 
 - Refine grooming across native Windows, Linux X11, GNOME Wayland and macOS: four approved poses plus four 100 ms premultiplied-alpha midpoints. Preserve original key-pose onset times and 2.2 s loop. No source art or walk changes. Shared frame inventory now 110.
