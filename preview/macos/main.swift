@@ -242,6 +242,7 @@ do {
     let images = try loadImages(manifest,root:root)
     if CommandLine.arguments.contains("--self-test") {
         try verify(images.count == 110)
+        try verify(Engine.autonomousSelfTest(manifest))
         let e = Engine(manifest,rng:{0.5})
         e.select("Walk"); var steps = 0
         for _ in 0..<24 { e.advance(30) { steps += 1 } }

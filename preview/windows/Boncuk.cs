@@ -393,6 +393,7 @@ namespace Boncuk {
         private readonly Random random;
         private double duration;
         private bool interaction;
+        private PetState? lastNonseated;
         internal Activity ActivityLevel = Activity.Normal;
         internal bool IsInteracting { get { return interaction; } }
         internal PetState State { get; private set; }
@@ -403,6 +404,7 @@ namespace Boncuk {
         private double Seconds(int min, int max) { return random.Next(min, max + 1) * 1000.0; }
         private void Enter(PetState state) {
             State = state; Elapsed = 0; interaction = false;
+            if (Mode == PetMode.Auto && state != PetState.Seated) lastNonseated = state;
             if (Mode == PetMode.Manual) duration = double.PositiveInfinity;
             else if (Mode == PetMode.Demo) duration = state == PetState.Walk ? 3600 : 4500;
             else {
@@ -417,9 +419,11 @@ namespace Boncuk {
                     default: duration = Seconds(4, 7); break;
                 }
                 duration *= Preferences.ActivityMultiplier(ActivityLevel, state);
+                int cycle = state == PetState.Sleep ? 1800 : state == PetState.Belly ? 1500 : state == PetState.Groom ? 2200 : 0;
+                if (cycle > 0) duration = Math.Ceiling(duration / cycle) * cycle;
             }
         }
-        internal void SetMode(PetMode mode) { Mode = mode; Enter(PetState.Walk); }
+        internal void SetMode(PetMode mode) { Mode = mode; lastNonseated = null; Enter(PetState.Walk); }
         internal void Select(PetState state) { Mode = PetMode.Manual; Enter(state); }
         // Interaction only interrupts autonomy; manual and demo are explicit overrides.
         internal bool ReactToPet() {
@@ -427,6 +431,8 @@ namespace Boncuk {
             Enter(PetState.Seated); interaction = true; duration = 2400;
             return true;
         }
+        private static readonly PetState[] SeatedChoices = {PetState.Walk,PetState.Loaf,PetState.Sleep,PetState.Stretch,PetState.Belly,PetState.Groom,PetState.Box};
+        private static readonly int[] SeatedWeights = {34,19,15,7,7,11,7};
         private PetState Next() {
             if (Mode == PetMode.Demo)
                 return DemoOrder[(Array.IndexOf(DemoOrder, State) + 1) % DemoOrder.Length];
@@ -434,10 +440,16 @@ namespace Boncuk {
             if (State == PetState.Sleep) return random.Next(100) < 60 ? PetState.Stretch : PetState.Seated;
             if (State == PetState.Stretch || State == PetState.Belly || State == PetState.Groom || State == PetState.Box) return PetState.Seated;
             if (State == PetState.Loaf) return random.Next(100) < 55 ? PetState.Sleep : PetState.Seated;
-            int n = random.Next(100);
-            return n < 34 ? PetState.Walk : n < 53 ? PetState.Loaf :
-                n < 68 ? PetState.Sleep : n < 75 ? PetState.Stretch : n < 82 ? PetState.Belly :
-                n < 93 ? PetState.Groom : PetState.Box;
+            int total = 0;
+            for (int i=0;i<SeatedChoices.Length;i++)
+                if (SeatedChoices[i] != lastNonseated) total += SeatedWeights[i];
+            int n = random.Next(total);
+            for (int i=0;i<SeatedChoices.Length;i++) {
+                if (SeatedChoices[i] == lastNonseated) continue;
+                if (n < SeatedWeights[i]) return SeatedChoices[i];
+                n -= SeatedWeights[i];
+            }
+            throw new InvalidOperationException("Invalid seated weights");
         }
         internal bool Advance(double dt, bool walkCycleBoundary) {
             if (dt < 0 || double.IsNaN(dt) || double.IsInfinity(dt)) throw new ArgumentOutOfRangeException("dt");
@@ -518,6 +530,14 @@ namespace Boncuk {
                 if (a.RestIndex() < 0 || a.RestIndex() > max) return false;
             }
             if (seen.Count != DemoOrder.Length) return false;
+            a.SetMode(PetMode.Auto);
+            a.Advance(100000,true);
+            if (a.State != PetState.Seated || a.Next() == PetState.Walk) return false;
+            foreach (PetState state in new[]{PetState.Sleep,PetState.Belly,PetState.Groom}) {
+                a.Enter(state);
+                int cycle = state == PetState.Sleep ? 1800 : state == PetState.Belly ? 1500 : 2200;
+                if (a.duration % cycle != 0 || a.Advance(a.duration-1,true) || !a.Advance(1,true)) return false;
+            }
             a.SetMode(PetMode.Demo);
             if (a.Advance(4000, false) || !a.Advance(1, true) || a.State != PetState.Seated) return false;
             for (int i = 1; i < DemoOrder.Length; i++) {

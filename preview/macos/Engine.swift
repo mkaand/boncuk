@@ -15,6 +15,8 @@ struct Policy: Decodable {
     let auto_next_weights: [String: [String: Int]]
     let activity_multipliers: [String: [String: Double]]
     let walk_stride_source_px: Double
+    let auto_cycle_align_ms: [String: Double]
+    let avoid_repeat_after_seated: Bool
 }
 struct Manifest: Decodable {
     let schema: String
@@ -48,6 +50,7 @@ struct Manifest: Decodable {
                 return v.isFinite && v > 0 && v <= 10
             })
         }
+        try check(data.behavior.auto_cycle_align_ms == ["Sleep":1800,"Belly":1500,"Groom":2200] && data.behavior.avoid_repeat_after_seated)
         var count = 0
         for (name,clip) in data.animations {
             try check(!clip.frames.isEmpty && ["loop","once-hold-first"].contains(clip.playback))
@@ -74,28 +77,54 @@ final class Engine {
     private(set) var duration = 0.0
     var direction = 1
     var activity = "Normal"
+    private(set) var lastNonseated: String?
     init(_ data: Manifest, rng: @escaping () -> Double = { Double.random(in: 0..<1) }) {
         self.data = data; self.rng = rng; enter("Walk")
     }
     private func enter(_ state: String) {
         self.state = state; elapsed = 0; index = 0; carry = 0
         let p = data.behavior
+        if mode == "Auto" && state != "Seated" { lastNonseated = state }
         if mode == "Manual" { duration = .infinity }
         else if mode == "Demo" { duration = p.demo_duration_ms[state]! }
         else {
             let r = p.auto_duration_seconds[state]!
             duration = Double(r[0] + Int(rng() * Double(r[1]-r[0]+1))) * 1000 * p.activity_multipliers[state]![activity]!
+            if let cycle = p.auto_cycle_align_ms[state] { duration = ceil(duration/cycle)*cycle }
         }
     }
     func select(_ state: String) { guard data.states[state] != nil else { return }; mode = "Manual"; enter(state) }
-    func setMode(_ mode: String) { guard ["Auto","Demo"].contains(mode) else { return }; self.mode = mode; enter("Walk") }
+    func setMode(_ mode: String) { guard ["Auto","Demo"].contains(mode) else { return }; self.mode = mode; lastNonseated = nil; enter("Walk") }
     private func next() -> String {
         let p = data.behavior
         if mode == "Demo" { return p.demo_order[(p.demo_order.firstIndex(of:state)!+1)%p.demo_order.count] }
-        let weights = p.auto_next_weights[state]!.sorted { $0.key < $1.key }
+        let weights = p.auto_next_weights[state]!.filter { !(state == "Seated" && p.avoid_repeat_after_seated && $0.key == lastNonseated) }.sorted { $0.key < $1.key }
         var choice = rng() * Double(weights.reduce(0) { $0 + $1.value })
         for (name,weight) in weights { if choice < Double(weight) { return name }; choice -= Double(weight) }
         return weights.last!.key
+    }
+    static func autonomousSelfTest(_ data: Manifest) -> Bool {
+        let e = Engine(data,rng:{0.5})
+        for activity in ["Calm","Normal","Active"] {
+            e.activity = activity
+            for (state,cycle) in data.behavior.auto_cycle_align_ms {
+                e.enter(state)
+                guard e.duration.truncatingRemainder(dividingBy:cycle) == 0 else { return false }
+                var remaining = e.duration-1
+                while remaining > 0 {
+                    let dt = min(1000,remaining)
+                    e.advance(dt) {}; remaining -= dt
+                }
+                guard e.state == state else { return false }
+                e.advance(1) {}
+                guard e.state != state else { return false }
+            }
+        }
+        for state in data.behavior.auto_next_weights["Seated"]!.keys {
+            e.enter(state); e.enter("Seated")
+            guard e.next() != state else { return false }
+        }
+        return true
     }
     var clip: Clip {
         let names = data.states[state]!
