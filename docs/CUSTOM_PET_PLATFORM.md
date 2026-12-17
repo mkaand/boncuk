@@ -1,6 +1,6 @@
-# Custom Pet Platform (development draft)
+# Custom Pet Platform (alpha preview)
 
-The v0.7 development branch starts with a local, offline portable v1 ZIP validation boundary. It is not yet a desktop import feature or release.
+The v0.7 alpha supports prepared portable v1 ZIP import in native Windows and the experimental Qt source host. GNOME and AppKit custom import are deferred.
 
 A package contains runtime.json, behavior.json, boncuk-portable.json and the nine exact PNG atlas paths emitted by the extended exporter. Optional boncuk-provenance.json is informational and is discarded by validation. The root contains these files directly, not an enclosing folder. Existing 240x176 geometry, frame counts, timings and behavior policy remain unchanged. Only artwork may differ. A content hash identifies the validated manifest and atlas hashes; it is not a signature or proof of artwork ownership.
 
@@ -19,3 +19,7 @@ Optional `--pet-library <private-app-directory>` enables a Character menu in the
 ## Native Windows development
 
 The WPF standalone EXE now has a Character menu with `Default Cat: Boncuk` and `Custom` (import a compatible cat ZIP, select for next launch). Built-in sprites remain embedded and cannot be replaced by imports. The native loader checks the fixed embedded portable contract and bounded ZIP/PNG content without extracting arbitrary paths. The Windows library stores validated archives under the current user's local app data and uses an archive SHA-256 identity, not the reference Python library's manifest identity. Invalid selection falls back to Boncuk; normal quit/relaunch is explicit. Native loader CI uses synthetic alternate artwork and rejects malformed archives; interactive physical acceptance remains pending. The current importer requires prepared nine-clip portable v1 artwork, not a raw photograph or automatic AI generation. GNOME and AppKit integration is pending.
+
+## Custom Cat Template ZIP
+
+Download Boncuk-Custom-Cat-Template.zip from the release assets. It contains nine editable PNG atlases and three exact manifests. The synthetic gray placeholder is intentionally static, not a photo-derived cat. Replace each occupied 240x176 RGBA frame cell, preserve transparent background, ground anchor, sheet dimensions and frame order, and leave timing unchanged. With Python and the pinned Pillow dependency installed from the matching source checkout, run `python tools/build_custom_cat_template.py MyCat.zip --art extracted-template-directory` to regenerate metadata and SHA-256 hashes. The output must be a new file. Import that ZIP using Custom on Windows or the Qt source host. The future Custom Cat Creator wizard is not part of this release.

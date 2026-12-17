@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased (Custom Pet Platform)
+## 0.7.0 (prerelease candidate)
 
 - Merge PR #44 after six successful CI jobs: bounded portable ZIP validation, local library, persistent selection and fallback; native WPF and experimental Qt source host support. Default Cat: Boncuk remains embedded; Custom imports prepared animation packages. No photo-to-pixel-art generation yet.
-- GNOME/AppKit custom character loading, friendly names and physical acceptance remain pending. No new release tag; existing v0.6.0-alpha.4 tag remains immutable.
+- GNOME/AppKit custom character loading, friendly names and physical acceptance remain pending. First synchronized GitHub prerelease candidate with Windows, GNOME, X11 and macOS assets, checksums and a synthetic Custom Cat Template ZIP. Existing tags remain immutable.
 - Sprint 12 requires trusted timestamped Windows signing and separate SmartScreen acceptance.
 
 ## 0.6.0-alpha.4
