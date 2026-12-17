@@ -16,8 +16,8 @@ An offline desktop companion inspired by Boncuk, with a reusable character pipel
 | 7 | Shared character runtime | Core, behavior, raster, geometry and host/session CI passed; Qt source and frozen host CI passed; local evaluation build and dependency audit candidate; redistribution review open |
 | 8 | Linux (X11 and Wayland separately) | X11 virtual CI PASS; GNOME 46 Wayland alpha.2 physical OP-009 PASS; alpha.4 refinement CI PASS; physical refinement acceptance pending |
 | 9 | macOS AppKit adaptation | Universal native alpha.1 automated build/self-test PASS; alpha.2 controls candidate; physical NOT TESTED (owner has no Mac) |
-| 10 | Advanced anatomical animations | In progress; alpha.1 sleep CI PASS; alpha.2 stretch/belly CI PASS; alpha.3 grooming refinement candidate |
-| 11 | Custom pet platform | Pending |
+| 10 | Advanced anatomical animations | In progress; alpha.1 sleep CI PASS; alpha.2 stretch/belly CI PASS; alpha.3 grooming CI PASS; alpha.4 autonomous behavior candidate |
+| 11 | Custom pet platform | Next milestone after autonomous behavior CI; validated local character import and selection prioritized |
 | 12 | Stable multiplatform release | Pending |
 
 Version roadmap: 0.2.x Windows/shared runtime, 0.4.x Linux, 0.5.x synchronized Windows/Linux/macOS previews, 0.6–0.9 advanced animation/custom pets. Distribution/signing work remains open (0.3.x deferred); 1.0 stable subject to acceptance. Owner requires common version and parallel platform CI from 0.5.0-alpha.1 onward. A common version does not imply exact platform feature parity or automatic device updates. macOS physical testing will not be assigned to the owner.
