@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.0-alpha.1 (prerelease candidate)
+## 0.7.0 (prerelease candidate)
 
 - Merge PR #44 after six successful CI jobs: bounded portable ZIP validation, local library, persistent selection and fallback; native WPF and experimental Qt source host support. Default Cat: Boncuk remains embedded; Custom imports prepared animation packages. No photo-to-pixel-art generation yet.
 - GNOME/AppKit custom character loading, friendly names and physical acceptance remain pending. First synchronized GitHub prerelease candidate with Windows, GNOME, X11 and macOS assets, checksums and a synthetic Custom Cat Template ZIP. Existing tags remain immutable.

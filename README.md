@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.7.0--alpha.1-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.7.0-orange)](VERSION)
 [![Multiplatform CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -47,9 +47,9 @@ The original 40 PNGs remain intact. The shared portable runtime contains nine cl
 
 ## Download and run
 
-**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). The v0.7.0-alpha.1 prerelease candidate is published only after synchronized CI and release packaging pass. Until then, the last tagged preview is [v0.6.0-alpha.4](https://github.com/mkaand/boncuk/tree/v0.6.0-alpha.4).
+**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). The v0.7.0 prerelease candidate is published only after synchronized CI and release packaging pass. Until then, the last tagged preview is [v0.6.0-alpha.4](https://github.com/mkaand/boncuk/tree/v0.6.0-alpha.4).
 
-All four platform packages are available from successful [main CI runs](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml?query=branch%3Amain). These are alpha previews, not a stable release.
+All four platform packages are available from successful [main CI runs](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml?query=branch%3Amain). These are prerelease previews, not a stable release.
 
 | Platform | Preview | Instructions |
 | --- | --- | --- |
@@ -95,7 +95,7 @@ See [development plan](docs/BONCUK_PLAN.md), [changelog](CHANGELOG.md) and [sign
 
 ## Versioning and signing
 
-[VERSION](VERSION) is the shared canonical version. The six-job CI gate covers Windows native, Windows shared host, shared runtime, Linux X11, GNOME Wayland and macOS. Immutable alpha tags are never moved. A passing PR does not equal a stable release or physical acceptance.
+[VERSION](VERSION) is the shared canonical version. The six-job CI gate covers Windows native, Windows shared host, shared runtime, Linux X11, GNOME Wayland and macOS. Version numbers use MAJOR.MINOR.PATCH without suffixes; GitHub prerelease status denotes preview maturity. Existing tags are immutable. A passing PR does not equal a stable release or physical acceptance.
 
 The stable Windows EXE must have a trusted timestamped Authenticode signature; SmartScreen acceptance is separate. Signing provider selection and artwork/third-party license review remain open. No provider has been approved or configured.
 

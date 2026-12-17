@@ -85,7 +85,7 @@ def assemble(artifacts, out, version, commit, run):
     (out/"release-build-info.json").write_text(json.dumps({
         "version": version, "sourceCommit": commit, "runId": run,
         "windowsAuthenticode": "NotSigned", "macOS": "ad-hoc; not notarized",
-        "scope": "unsigned alpha preview; native GNOME/AppKit custom import pending",
+        "scope": "unsigned prerelease preview; native GNOME/AppKit custom import pending",
         "assets": {p.name: digest(p) for p in sorted(out.iterdir())}
     }, indent=2)+"\n")
     (out/"SHA256SUMS.txt").write_text("".join(

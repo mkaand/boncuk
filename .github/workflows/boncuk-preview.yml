@@ -443,7 +443,7 @@ jobs:
           path: ${{ runner.temp }}/release-assets/
           if-no-files-found: error
 
-  tag-alpha:
+  tag-release:
     needs: [windows-preview, shared-runtime, windows-shared-host, linux-x11-preview, linux-gnome-preview, macos-preview, prepare-release]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -451,13 +451,13 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Create immutable alpha version tag after successful CI
+      - name: Create immutable approved version tag after successful CI
         shell: bash
         run: |
           set -euo pipefail
           version="$(tr -d '\r\n' < VERSION)"
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]; then
-            echo "Not an alpha version; no automatic tag."
+          if [[ "$version" != '0.7.0' ]]; then
+            echo "No owner-approved release for this version."
             exit 0
           fi
           tag="v$version"
@@ -469,8 +469,8 @@ jobs:
           git tag "$tag" "$GITHUB_SHA"
           git push origin "refs/tags/$tag"
 
-  publish-alpha:
-    needs: [prepare-release, tag-alpha]
+  publish-release:
+    needs: [prepare-release, tag-release]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -481,7 +481,7 @@ jobs:
         with:
           name: Boncuk-release-assets
           path: release-assets
-      - name: Publish the owner-approved alpha prerelease
+      - name: Publish the owner-approved prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -489,15 +489,15 @@ jobs:
           set -euo pipefail
           version="$(tr -d '\r\n' < VERSION)"
           # This approval is for this version only, not future automatic releases.
-          if [[ "$version" != '0.7.0-alpha.1' ]]; then exit 0; fi
+          if [[ "$version" != '0.7.0' ]]; then exit 0; fi
           tag="v$version"
           actual="$(git ls-remote --tags origin "refs/tags/$tag" | cut -f1)"
-          [[ "$actual" == "$GITHUB_SHA" ]]
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo 'Release already exists; refusing to replace published assets.'
-            exit 1
+            echo 'Release already exists; preserving published assets and immutable tag.'
+            exit 0
           fi
+          [[ "$actual" == "$GITHUB_SHA" ]]
           (cd release-assets && sha256sum -c SHA256SUMS.txt)
-          gh release create "$tag" --verify-tag --draft --prerelease --title "Boncuk $tag" --notes-file docs/RELEASE_0.7.0-alpha.1.md release-assets/*
+          gh release create "$tag" --verify-tag --draft --prerelease --title "Boncuk $tag" --notes-file docs/RELEASE_0.7.0.md release-assets/*
           test "$(gh release view "$tag" --json assets --jq '.assets | length')" = 8
           gh release edit "$tag" --draft=false --prerelease

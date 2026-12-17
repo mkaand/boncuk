@@ -16,9 +16,10 @@ cp "$frames/frames.json" "$app/Contents/Resources/runtime/"
 ditto "$frames/frames" "$app/Contents/Resources/runtime/frames"
 cp "$repo/LICENSE" "$repo/LICENSE-ASSETS.md" "$repo/VERSION" "$app/Contents/Resources/"
 version="$(tr -d '\r\n' < "$repo/VERSION")"
-numeric="$(printf '%s' "$version" | cut -d- -f1)"
-build="$(printf '%s' "$version" | awk -F. '{print $NF}')"
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+numeric="$version"
+build="${GITHUB_RUN_NUMBER:-1}"
+[[ "$build" =~ ^[1-9][0-9]*$ ]]
 cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

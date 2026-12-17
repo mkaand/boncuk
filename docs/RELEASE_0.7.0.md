@@ -1,6 +1,6 @@
-# Boncuk v0.7.0-alpha.1
+# Boncuk v0.7.0
 
-First public multiplatform alpha prerelease. One synchronized source commit and six required CI jobs. This is not v1.0 Stable.
+First public multiplatform prerelease. One synchronized source commit and six required CI jobs. This is not v1.0 Stable.
 
 - Windows: native standalone EXE, built-in Default Cat: Boncuk, Custom cat portable ZIP import and next-launch selection.
 - Linux GNOME 46 Wayland: native extension ZIP and offline .run installer; built-in Boncuk.
