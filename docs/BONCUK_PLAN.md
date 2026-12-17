@@ -1,6 +1,6 @@
 # Boncuk development plan
 
-**Status:** Windows 0.2.x development milestone closed at owner direction, using v0.2.0-alpha.13 as unsigned reference. Residual minor contour defect deferred, not visual PASS. OP-008 CPU/memory improvements recorded. Active milestone: native GNOME Wayland product refinement; OP-009 5/5 physical PASS on alpha.2. Trusted signing and redistribution review remain open.
+**Status:** Windows 0.2.x development milestone closed at owner direction, using v0.2.0-alpha.13 as unsigned reference. Residual minor contour defect deferred, not visual PASS. OP-008 CPU/memory improvements recorded. Active milestone: synchronized multiplatform v0.5.x previews; OP-009 5/5 physical PASS on alpha.2. Trusted signing and redistribution review remain open.
 
 ## Product intent
 
@@ -14,13 +14,13 @@ An offline desktop companion inspired by Boncuk, with a reusable character pipel
 | 1–5 | Windows runtime, current eight behaviors, interaction and personalization | Accepted on owner desktop |
 | 6 | Performance and distribution | Optimization cycle closed with mixed memory results; distribution/signing pending |
 | 7 | Shared character runtime | Core, behavior, raster, geometry and host/session CI passed; Qt source and frozen host CI passed; local evaluation build and dependency audit candidate; redistribution review open |
-| 8 | Linux (X11 and Wayland separately) | X11 virtual CI PASS; GNOME 46 Wayland alpha.2 physical OP-009 PASS; alpha.3 refinement candidate |
-| 9 | macOS AppKit adaptation | Pending |
+| 8 | Linux (X11 and Wayland separately) | X11 virtual CI PASS; GNOME 46 Wayland alpha.2 physical OP-009 PASS; alpha.4 refinement CI PASS; physical refinement acceptance pending |
+| 9 | macOS AppKit adaptation | Universal native candidate; automated build/self-test; physical NOT TESTED (owner has no Mac) |
 | 10 | Advanced anatomical animations | Pending |
 | 11 | Custom pet platform | Pending |
 | 12 | Stable multiplatform release | Pending |
 
-Version roadmap: 0.2.x shared runtime and Windows optimization; 0.3.x distribution; 0.4.x Linux; 0.5.x macOS; 0.6–0.9 advanced animation/custom pets; 1.0 stable subject to acceptance. Platform implementation choices remain proposals.
+Version roadmap: 0.2.x Windows/shared runtime, 0.4.x Linux, 0.5.x synchronized Windows/Linux/macOS previews, 0.6–0.9 advanced animation/custom pets. Distribution/signing work remains open (0.3.x deferred); 1.0 stable subject to acceptance. Owner requires common version and parallel platform CI from 0.5.0-alpha.1 onward. A common version does not imply exact platform feature parity or automatic device updates. macOS physical testing will not be assigned to the owner.
 
 ## Shared character contract
 
@@ -41,7 +41,7 @@ Maintain upstream tests and existing character contracts. Add platform-neutral v
 
 ## Next work
 
-1. GNOME 46 Wayland physical core acceptance complete (OP-009); add practical product controls and simplify updates in batches.
+1. Validate unified macOS native CI candidate and synchronized package output; GNOME core OP-009 complete, alpha.4 refinements await batched physical acceptance.
 2. Use milestone-based physical acceptance; avoid repeating passed tests unnecessarily. Direct drag and transition blending remain open. No automatic session or security changes.
 3. Keep distribution/signing and third-party redistribution review open in parallel (0.3.x milestone deferred, not complete).
 4. Defer residual Windows seam refinement to the advanced animation milestone; no repeated Windows CPU/RAM tests unless a material regression is observed.
