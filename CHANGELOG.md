@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (Custom Pet Platform)
+
+- Merge PR #44 after six successful CI jobs: bounded portable ZIP validation, local library, persistent selection and fallback; native WPF and experimental Qt source host support. Default Cat: Boncuk remains embedded; Custom imports prepared animation packages. No photo-to-pixel-art generation yet.
+- GNOME/AppKit custom character loading, friendly names and physical acceptance remain pending. No new release tag; existing v0.6.0-alpha.4 tag remains immutable.
+- Sprint 12 requires trusted timestamped Windows signing and separate SmartScreen acceptance.
+
 ## 0.6.0-alpha.4
 
 - Autonomous mode: avoid selecting the immediately preceding non-seated activity when leaving Seated; retain relative weights of eligible alternatives. Round Sleep, Belly and Groom target durations upward to full animation cycles after activity scaling. Timer jitter can still affect actual display timing. Preserve demo/manual behavior, frame assets and accepted walk cadence.

@@ -1,15 +1,19 @@
 # 🐾 Boncuk
 
 [![Version](https://img.shields.io/badge/version-0.6.0--alpha.4-orange)](VERSION)
-[![Windows CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
+[![Multiplatform CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
+[![Windows](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
+[![Linux](https://img.shields.io/badge/platform-Linux-FCC624)](docs/LINUX_GNOME_PREVIEW.md)
+[![macOS](https://img.shields.io/badge/platform-macOS-555555)](docs/MACOS_PREVIEW.md)
 [![Developed with ChatGPT](https://img.shields.io/badge/developed%20with-ChatGPT-10A37F)](https://chatgpt.com/)
 [![Fork](https://img.shields.io/badge/fork-DeskLoaf-lightgrey)](https://github.com/freakme83/deskloaf)
 
 **A little purr in every pixel.**
 
-Boncuk is a free, locally running desktop pet inspired by my real cat. This is a public fork of [DeskLoaf](https://github.com/freakme83/deskloaf), developed by **ChatGPT** under the direction of [mkaand](https://github.com/mkaand), with original Boncuk artwork and a Windows-native runtime.
+Boncuk is a free, offline desktop cat companion inspired by my real cat. It walks, rests and plays along your desktop. A native Windows app, a GNOME Wayland extension, a Linux X11 source preview and a universal native macOS app share the same character and behavior contract.
+
+Boncuk is a public fork of [DeskLoaf](https://github.com/freakme83/deskloaf), developed with ChatGPT under the direction of [mkaand](https://github.com/mkaand).
 
 ![Boncuk walking above the Windows taskbar](docs/images/boncuk-desktop-preview.jpg)
 
@@ -30,61 +34,71 @@ Boncuk is a free, locally running desktop pet inspired by my real cat. This is a
   <img src="preview/windows/rest/box-00.png" alt="Cardboard box" width="150">
 </p>
 
-The original golden, stripe-free Boncuk character includes a 24-frame walk, seated blinking, loaf, subtle sleep breathing, and animated stretch and belly-up poses. Two 12-frame clips are derived locally at startup from the original stretch and belly-up sprites, preserving the ground anchor. All 40 original PNGs are tracked with a verified [asset manifest](preview/windows/asset-manifest.json). A reviewed per-frame contour mask removes 707 protruding edge pixels across the 24 walk frames in Windows and shared exports, preserving the source art, paw registration and gait timing.
+## Features
+
+- Eight behaviors: walk, seated blink, loaf, sleep, stretch, belly-up, grooming and cardboard box.
+- Autonomous, demo and manual animation modes; Calm, Normal and Active activity levels.
+- Smooth pose transitions, pixel-preserving scaling and ground-aligned walking.
+- Local controls for size, pause, hide and display placement (platform capabilities differ).
+- Windows: standalone WPF EXE with embedded Boncuk sprites, paw-shaped tray icon, local settings, optional startup and fullscreen auto-hide, diagnostics and horizontal drag.
+- No account, AI subscription, API key or internet connection is required for normal playback.
+
+The original 40 PNGs remain intact. The shared portable runtime contains nine clips and 110 frame entries, including both walk directions. Walk timing is 24 frames at 30 ms per direction. Sleep and grooming use eight frames each; stretch and belly use 20 samples each. Stretch and belly are raster deformations, and sleep/grooming add interpolated frames, not new anatomical artwork.
 
 ## Download and run
 
-1. Open [Windows CI builds](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml).
-2. Select a successful main-branch run and download its Windows preview artifact (GitHub sign-in may be required).
-3. Extract `Boncuk.exe` from the ZIP and double-click it. All 40 sprite files are embedded; no companion asset directories are needed. Keep the accompanying license and documentation for redistribution.
+**Latest tagged preview:** [v0.6.0-alpha.4](https://github.com/mkaand/boncuk/tree/v0.6.0-alpha.4).  
+**Current main:** includes unreleased Custom Pet Platform development from [PR #44](https://github.com/mkaand/boncuk/pull/44). The next synchronized version is not yet tagged. Current development builds still carry the existing VERSION label; check source commit and workflow run in build-info.
 
-No PowerShell execution-policy changes, AI subscription, API keys or network connection are required at runtime. The EXE is unsigned. See the [code signing policy](docs/CODE_SIGNING.md). The CI package includes SHA-256 and actual Authenticode status. This is an **alpha**, not a stable release.
+Download artifacts from a successful [GitHub Actions main run](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml?query=branch%3Amain) (GitHub login may be needed). These are alpha previews, not an official stable release.
 
-## What Boncuk does
+| Platform | Preview | Instructions |
+| --- | --- | --- |
+| Windows | Native single-file EXE | Extract ZIP and run Boncuk.exe; no companion asset directory or PowerShell required. [Windows guide](preview/windows/README.md) |
+| Linux GNOME 46 (Wayland) | Native GNOME extension | Offline .run installer or ZIP; explicit extension enablement. [GNOME guide](docs/LINUX_GNOME_PREVIEW.md) |
+| Linux X11 | Experimental Qt source preview | X11 session and documented dependencies required. [X11 guide](docs/LINUX_X11_PREVIEW.md) |
+| macOS 13+ | Universal AppKit app (arm64/x86_64) | CI build and native self-test; ad-hoc signed, not notarized. [macOS guide](docs/MACOS_PREVIEW.md) |
 
-- Walks along the primary display's taskbar, turning at the edges.
-- Automatically alternates walking and rest, or shows all eight states in Demo Mode.
-- Blinks in response to a left click in Autonomous mode; can be dragged horizontally.
-- Supports pause/resume, hide/show and quit via a custom paw-shaped tray icon.
-- Uses an anchored, single-raster premultiplied blend (300 ms walk/seated, 180 ms other poses), retaining opacity in overlapping areas and continuing from the visible image when interrupted. Walking exits at an exact completed gait cycle; anatomical transition artwork remains pending.
-- Paw grooming includes four distinct poses; cardboard box includes a blinking rest pose. Both are available in autonomous, demo and manual modes.
-- Stretch has a single 1.8-second motion cycle; belly-up has a repeating 1.5-second paw-motion cycle. These are local texture deformations, not a full roll or skeletal rig.
-- Settings: four sizes, Calm/Normal/Active behavior, System/Light/Dark settings appearance, always-on-top and click reaction toggles. Preferences are stored locally.
-- The original paw icon is embedded in Boncuk.exe and used in the system tray.
-- Single-file Windows executable with embedded sprites, one running instance per user/session, and deadline-based animation scheduling; paused and hidden states stop animation polling.
-- Experimental display selection with primary-display fallback; mixed-DPI configurations are not yet verified.
-- Optional fullscreen auto-hide on the selected display (off by default); animation is suspended while hidden. Local diagnostic benchmark and CI resource report. Tray Diagnostics includes an explicit 60-second live CPU/RAM measurement and a local read-only report including animation wakeup and sprite-update counts.
-- Optional Start with Windows tray controls (off until explicitly enabled), path update, disable and versioned About dialog.
+Windows previews are unsigned; inspect SHA-256 and the actual Authenticode status in build-info. Do not disable SmartScreen, Defender or download-provenance protections.
 
-| Platform | Status |
-| --- | --- |
-| Windows | Alpha; walking accepted on a real Windows 11 desktop |
-| Linux | Planned; X11 and Wayland feasibility to be evaluated separately |
-| macOS | Inherited DeskLoaf implementation; Boncuk adaptation pending |
+## Custom Cat (development)
 
-Windows v0.1.0-alpha.10 passed the owner's OP-006 functional acceptance (12/12 groups); new versions require regression acceptance. SmartScreen and performance optimization remain open. See [Windows documentation](preview/windows/README.md) and the [acceptance history](docs/WINDOWS_ACCEPTANCE.md).
+**Default Cat: Boncuk** is permanently built in. **Custom** lets users import and select their own compatible animated cat package. Selection takes effect after normal quit and relaunch; a missing or invalid selected package falls back to Boncuk.
 
-## Shared character runtime
+The current importer accepts a **prepared portable v1 animation ZIP**, not a ZIP of photographs. It requires nine sprite atlases, matching geometry/timing and manifests with integrity hashes. It does not generate pixel art, animate photographs or send images to an AI service. See [Custom Pet Platform](docs/CUSTOM_PET_PLATFORM.md) for the current package contract.
 
-The first portable exporter builds a DeskLoaf-compatible core package (seated idle and both walk directions) from accepted Boncuk art, preserving pixels and cadence. An optional Boncuk portable v1 sidecar adds the remaining six clips and all eight behavior definitions, keeping the upstream three-clip contract intact. The Python reference engine executes the portable state and timing contract, and a shared raster renderer resolves atlas frames, facing and alpha-safe pose blends. A logical desktop geometry/controller layer coordinates walking strides, screen edges, scaling and anchor placement. A shared host protocol and session now coordinate window lifecycle, pause, visibility, pointer interaction and monitor fallback. An experimental Qt Windows host connects the shared runtime to a translucent overlay and tray; it is distributed separately as a source-run preview. A separate PyInstaller one-directory build candidate is compiled and exercised in CI; frozen redistribution remains gated on third-party license review. An isolated local build script is available for personal evaluation. It is not a replacement for the accepted Windows EXE or a Linux/macOS application. See [shared runtime](docs/SHARED_RUNTIME.md).
+Photo-to-pixel-art character creation, friendlier names and generation of the complete animation set remain planned. Any future generation workflow is separate from the offline desktop runtime. The original Boncuk artwork cannot be overwritten by importing a character.
+
+| Feature | Windows WPF | Qt Windows / X11 | GNOME Wayland | macOS |
+| --- | --- | --- | --- | --- |
+| Built-in Boncuk and 8 behaviors | CI PASS | CI PASS | CI PASS | CI PASS |
+| Custom cat ZIP import / selection | CI-validated loader; UI physical test pending | Source host CI PASS | Planned | Planned |
+| Photo-to-pixel-art generation | Planned | Planned | Planned | Planned |
+
+## Acceptance and limitations
+
+Windows walking and baseline interactions were accepted on a real Windows 11 desktop; OP-007/008 resource measurements are recorded. A minor contour issue was deferred; recent refinements and custom character UI need physical regression acceptance. GNOME Shell 46 / Wayland OP-009 alpha.2 passed 5/5 physical checks; newer controls/refinements await batched acceptance. X11 is virtually tested with XCB; macOS has no physical acceptance yet. Automated tests do not prove mixed-DPI, all compositor or physical desktop behavior.
+
+The frozen experimental Qt build is not distributed as a product until dependency redistribution review is complete. See [shared runtime](docs/SHARED_RUNTIME.md) and [Windows acceptance history](docs/WINDOWS_ACCEPTANCE.md).
 
 ## Roadmap
 
-- 0.1.x: complete movement and transition animations, interaction polish, batch Windows acceptance.
-- 0.2.x: settings, activity and size, DPI and multiple displays.
-- 0.3.x: performance, portable packaging and distribution.
-- 0.4.x / 0.5.x: Linux / macOS adaptation.
-- 1.0.0: stable multiplatform milestone, subject to platform acceptance.
+| Milestone | Status |
+| --- | --- |
+| Windows foundation, performance, shared runtime | Implemented; outstanding acceptance/redistribution items documented |
+| Linux and macOS previews | Implemented; physical acceptance varies |
+| v0.6.x animation and autonomous refinements | Tagged alpha.4, 6/6 CI |
+| v0.7.x Custom Pet Platform | Active; Windows/Qt import merged; GNOME/AppKit and user-friendly character management pending |
+| Character creation tools | Planned; photos to reviewed pixel art and validated animation package |
+| Sprint 12 / v1.0 Stable | Trusted Windows signing, SmartScreen acceptance, license audit and official release required |
 
-See the [development plan](docs/BONCUK_PLAN.md) and [changelog](CHANGELOG.md).
+See [development plan](docs/BONCUK_PLAN.md), [changelog](CHANGELOG.md) and [signing policy](docs/CODE_SIGNING.md).
 
-## Versioning
+## Versioning and signing
 
-[VERSION](VERSION) is the canonical Semantic Versioning source for the Windows assembly, tray label and CI artifact name. Alpha builds use prerelease identifiers; stable releases require explicit acceptance. Successful main-branch CI creates immutable alpha version tags; existing tags are never moved. Downloadable GitHub Releases remain separate from CI artifacts.
+[VERSION](VERSION) is the shared canonical version. The six-job CI gate covers Windows native, Windows shared host, shared runtime, Linux X11, GNOME Wayland and macOS. Immutable alpha tags are never moved. A passing PR does not equal a stable release or physical acceptance.
 
-## Code signing policy
-
-[Trusted signing roadmap and current unsigned status](docs/CODE_SIGNING.md). No signing provider has been approved or configured. Checksums do not replace a trusted signature.
+The stable Windows EXE must have a trusted timestamped Authenticode signature; SmartScreen acceptance is separate. Signing provider selection and artwork/third-party license review remain open. No provider has been approved or configured.
 
 ## Credits and license
 
@@ -95,17 +109,3 @@ See the [development plan](docs/BONCUK_PLAN.md) and [changelog](CHANGELOG.md).
 The [MIT license](LICENSE) covers source code, with upstream copyright notices preserved. The inherited [Yoko artwork terms](LICENSE-ASSETS.md) are separate; Yoko artwork is not shipped in Boncuk Windows packages. Original Boncuk pixel art is publicly viewable by owner authorization; a separate standalone artwork reuse license has not yet been chosen. Real reference photographs and videos remain private.
 
 Feedback and contributions are welcome through GitHub pull requests.
-
-## Linux X11 preview
-
-The Windows WPF optimization milestone is closed with a known minor contour imperfection deferred at the owner's direction. The unsigned v0.2.0-alpha.13 remains the Windows milestone reference. Distribution/signing (v0.3.x) stays open; Linux development proceeds without waiting for it. See [Linux X11 source preview](docs/LINUX_X11_PREVIEW.md). Wayland and physical Linux acceptance remain pending.
-
-For GNOME 46 Wayland, see the experimental [native GNOME extension](docs/LINUX_GNOME_PREVIEW.md). It is separate from X11 and requires explicit enablement; CI package tests do not prove compositor compatibility.
-
-GNOME Shell 46 / Wayland physical acceptance OP-009: 5/5 PASS for alpha.2. Alpha.3 adds deadline scheduling, activity/display/position controls and a single-command offline installer. See [Linux GNOME preview](docs/LINUX_GNOME_PREVIEW.md).
-
-Alpha.4 GNOME candidate adds bounded alpha-correct pose transitions, local persistent preferences and lock/greeter suspension. Direct drag remains deferred; overlay stays non-interactive.
-
-## Unified platform previews
-
-Windows, Linux X11, GNOME Wayland and [macOS](docs/MACOS_PREVIEW.md) now share the canonical version and a single CI tag gate. macOS universal native build/self-test is automated; the owner has no Mac, so physical acceptance is NOT TESTED. An unchanged platform is rebuilt with the shared version, not claimed feature-complete.
