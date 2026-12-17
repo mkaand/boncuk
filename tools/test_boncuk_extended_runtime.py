@@ -28,6 +28,11 @@ class ExtendedRuntimeTest(unittest.TestCase):
             with Image.open(self.root / clip["path"]) as atlas:
                 for i,f in enumerate(clip["frames"]):
                     derived = base in ("stretch","belly")
+                    if base == "sleep":
+                        with Image.open(SOURCE / f"rest/sleep-{i//2:02d}.png") as a, Image.open(SOURCE / f"rest/sleep-{(i//2+1)%4:02d}.png") as b:
+                            expected = a.convert("RGBA") if i%2 == 0 else Image.blend(a.convert("RGBA").convert("RGBa"),b.convert("RGBA").convert("RGBa"),.5).convert("RGBA")
+                            self.assertEqual(atlas.crop(f["rect"]).tobytes(),expected.tobytes())
+                        continue
                     with Image.open(SOURCE / f"rest/{base}-{0 if derived else i:02d}.png") as src:
                         original = src.convert("RGBA")
                         actual = atlas.crop(f["rect"])
@@ -45,7 +50,7 @@ class ExtendedRuntimeTest(unittest.TestCase):
             "walk-right":[(0,0),(29,0),(30,1),(719,23),(720,0)],
             "seated-idle":[(4799,0),(4800,1),(5000,0)],
             "loaf-idle":[(4800,1),(5000,0)],
-            "sleeping-idle":[(449,0),(450,1),(1799,3),(1800,0)],
+            "sleeping-idle":[(224,0),(225,1),(449,1),(450,2),(1799,7),(1800,0)],
             "stretch":[(900,6),(1799,11),(1800,0),(1950,0),(60000,0)],
             "belly":[(625,5),(1499,11),(1500,0)],
             "groom":[(499,0),(500,1),(1150,2),(1750,3),(2200,0)],

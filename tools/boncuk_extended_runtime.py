@@ -14,7 +14,7 @@ STATES = ("Walk", "Seated", "Loaf", "Sleep", "Stretch", "Belly", "Groom", "Box")
 # name: source basename, exact frame durations, playback
 EXTRA = {
     "loaf-idle": ("loaf", [4800, 200], "loop"),
-    "sleeping-idle": ("sleep", [450]*4, "loop"),
+    "sleeping-idle": ("sleep", [225]*8, "loop"),
     "stretch": ("stretch", [150]*12, "once-hold-first"),
     "belly": ("belly", [125]*12, "loop"),
     "groom": ("groom", [500,650,600,450], "loop"),
@@ -107,6 +107,17 @@ def motion(source, name):
     return frames
 
 
+def sleep_frames(originals):
+    """Insert one alpha-correct midpoint between each approved breathing pose."""
+    if len(originals) != 4 or any(im.size != SIZE or im.mode != "RGBA" for im in originals):
+        raise ValueError("invalid sleep sources")
+    frames = []
+    for i, a in enumerate(originals):
+        b = originals[(i+1)%4]
+        frames.extend((a, Image.blend(a.convert("RGBa"), b.convert("RGBa"), .5).convert("RGBA")))
+    return frames
+
+
 def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -118,7 +129,9 @@ def export_extended(output, images):
     (root / "extensions").mkdir()
     for name,(base,durations,playback) in EXTRA.items():
         frames = motion(images[f"rest/{base}-00.png"],base) if base in ("stretch","belly") else [
-            images[f"rest/{base}-{i:02d}.png"] for i in range(len(durations))]
+            images[f"rest/{base}-{i:02d}.png"] for i in range(4 if base == "sleep" else len(durations))]
+        if base == "sleep":
+            frames = sleep_frames(frames)
         w,h = SIZE
         columns = min(6,len(frames))
         atlas = Image.new("RGBA",(columns*w,((len(frames)+columns-1)//columns)*h))

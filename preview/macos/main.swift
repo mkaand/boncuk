@@ -241,14 +241,14 @@ do {
     let manifest = try Manifest.load(root)
     let images = try loadImages(manifest,root:root)
     if CommandLine.arguments.contains("--self-test") {
-        try verify(images.count == 86)
+        try verify(images.count == 90)
         let e = Engine(manifest,rng:{0.5})
         e.select("Walk"); var steps = 0
         for _ in 0..<24 { e.advance(30) { steps += 1 } }
         try verify(steps == 24 && e.index == 0)
         e.direction = -1; try verify(e.frame.file.hasPrefix("frames/walk-left-"))
         e.select("Sleep"); e.advance(450) {}
-        try verify(e.frame.file == "frames/sleeping-idle-01.png" || e.frame.file.hasSuffix("-01.png"))
+        try verify(e.frame.file == "frames/sleeping-idle-02.png")
         e.setMode("Demo"); var seen = Set<String>()
         for _ in 0..<3000 { seen.insert(e.state); e.advance(30) {} }
         try verify(seen.count == 8)

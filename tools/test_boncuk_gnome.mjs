@@ -12,14 +12,14 @@ let count=0;
 for(const animation of Object.values(data.animations)) for(const f of animation.frames){
     assert(fs.existsSync(path.join(root,f.file)));count++;
 }
-assert.equal(count,86);
+assert.equal(count,90);
 e.select('Walk');
 let steps=0;
 for(let i=0;i<24;i++)e.advance(30,()=>steps++);
 assert.equal(steps,24);assert.equal(e.frame().index,0);
 e.direction=-1;assert.equal(e.frame().clip,'walk-left');
 e.select('Sleep');for(let i=0;i<15;i++)e.advance(30,()=>{throw Error('unexpected stride');});
-assert.equal(e.frame().index,1);
+assert.equal(e.frame().index,2);
 e.setMode('Demo');const seen=new Set();
 for(let i=0;i<3000;i++){seen.add(e.state);e.advance(30,()=>{});}
 assert.equal(seen.size,8);
@@ -29,9 +29,11 @@ assert.equal(e.nextDelay(),30);
 e.advance(12,()=>{});
 assert.equal(e.nextDelay(),18);
 e.select('Sleep');
-assert.equal(e.nextDelay(),450);
-e.advance(450,()=>{throw Error('unexpected stride');});
+assert.equal(e.nextDelay(),225);
+e.advance(225,()=>{throw Error('unexpected stride');});
 assert.equal(e.frame().index,1);
+e.advance(225,()=>{throw Error('unexpected stride');});
+assert.equal(e.frame().index,2);
 e.select('Seated');
 assert.equal(e.nextDelay(),1000);
 for(let i=0;i<4;i++)e.advance(1000,()=>{});

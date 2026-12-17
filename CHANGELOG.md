@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0-alpha.1
+
+- Refine sleeping animation across Windows, Linux X11, GNOME Wayland and macOS: eight frames instead of four, 225 ms per frame, preserving the 1.8 s breathing cycle. Insert premultiplied-alpha midpoints between four original poses. No source art or walk cadence changes; portable package now contains 90 frames. Temporal interpolation, not newly drawn anatomical poses.
+- Extend timing and pixel tests; physical visual acceptance pending. All platforms retain the common six-job CI gate.
+
 ## 0.5.0-alpha.2
 
 - macOS: persistent validated preferences, session-local display selection and edge/center positioning, smoothstep pose transitions, version in menu. Add self-tests for preferences and blend endpoints. Physical GUI acceptance unavailable.

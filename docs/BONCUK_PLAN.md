@@ -1,6 +1,6 @@
 # Boncuk development plan
 
-**Status:** Windows 0.2.x development milestone closed at owner direction, using v0.2.0-alpha.13 as unsigned reference. Residual minor contour defect deferred, not visual PASS. OP-008 CPU/memory improvements recorded. Active milestone: synchronized multiplatform v0.5.x previews; OP-009 5/5 physical PASS on alpha.2. Trusted signing and redistribution review remain open.
+**Status:** Windows 0.2.x development milestone closed at owner direction, using v0.2.0-alpha.13 as unsigned reference. Residual minor contour defect deferred, not visual PASS. OP-008 CPU/memory improvements recorded. Active milestone: synchronized multiplatform v0.6.x animation refinement; OP-009 5/5 physical PASS on alpha.2. Trusted signing and redistribution review remain open.
 
 ## Product intent
 
@@ -16,7 +16,7 @@ An offline desktop companion inspired by Boncuk, with a reusable character pipel
 | 7 | Shared character runtime | Core, behavior, raster, geometry and host/session CI passed; Qt source and frozen host CI passed; local evaluation build and dependency audit candidate; redistribution review open |
 | 8 | Linux (X11 and Wayland separately) | X11 virtual CI PASS; GNOME 46 Wayland alpha.2 physical OP-009 PASS; alpha.4 refinement CI PASS; physical refinement acceptance pending |
 | 9 | macOS AppKit adaptation | Universal native alpha.1 automated build/self-test PASS; alpha.2 controls candidate; physical NOT TESTED (owner has no Mac) |
-| 10 | Advanced anatomical animations | Pending |
+| 10 | Advanced anatomical animations | In progress; alpha.1 eight-frame sleep refinement candidate |
 | 11 | Custom pet platform | Pending |
 | 12 | Stable multiplatform release | Pending |
 
