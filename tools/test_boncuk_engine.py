@@ -130,6 +130,28 @@ class EngineTest(unittest.TestCase):
         self.assertGreaterEqual(a.duration,3250)
         self.assertLessEqual(a.duration,7800)
 
+    def test_autonomous_cycle_alignment_and_variety(self):
+        e = self.engine()
+        for activity in ("Calm","Normal","Active"):
+            e.set_activity(activity)
+            for state,cycle in e.policy["auto_cycle_align_ms"].items():
+                e._enter(state,snap=True)
+                self.assertEqual(e.duration % cycle,0)
+                lo,hi = e.policy["auto_duration_seconds"][state]
+                multiplier = e.policy["activity_multipliers"][state][activity]
+                self.assertGreaterEqual(e.duration,lo*1000*multiplier)
+                self.assertLess(e.duration,hi*1000*multiplier+cycle)
+                duration = e.duration
+                self.advance(e,duration-1)
+                self.assertEqual(e.snapshot().state,state)
+                self.advance(e,1)
+                self.assertNotEqual(e.snapshot().state,state)
+        for state in e.policy["auto_next_weights"]["Seated"]:
+            e._enter(state,snap=True)
+            e._enter("Seated",snap=True)
+            for _ in range(100):
+                self.assertNotEqual(e._next(),state)
+
     def test_invalid_inputs(self):
         e=self.engine()
         for dt in (-1,float("nan"),float("inf")):
