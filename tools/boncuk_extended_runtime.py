@@ -48,6 +48,8 @@ def policy():
             for s in STATES
         },
         "walk_exit": "cycle-boundary",
+        "auto_cycle_align_ms": {"Sleep":1800,"Belly":1500,"Groom":2200},
+        "avoid_repeat_after_seated": True,
         "walk_stride_source_px": 2 / .75,
         "click_reaction": {"mode":"Auto","state":"Seated","duration_ms":2400,
                            "frames":[{"index":1,"duration_ms":350},{"index":0,"duration_ms":850},
