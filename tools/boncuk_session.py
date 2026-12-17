@@ -112,6 +112,17 @@ class Session:
         self.cancel_pointer()
         self._sync()
 
+    def position(self, fraction):
+        self._require_open()
+        finite(fraction)
+        if not 0 <= fraction <= 1:
+            raise ValueError("invalid position")
+        self.cancel_pointer()
+        start = self.geometry.area.x
+        self.geometry.drag(start, (self.geometry.right_limit-start)*fraction)
+        self._reset_clock()
+        self._sync()
+
     def set_activity(self, activity):
         self._require_open()
         self.engine.set_activity(activity)

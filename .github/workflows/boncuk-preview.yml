@@ -339,14 +339,14 @@ jobs:
           dist="$RUNNER_TEMP/boncuk-linux-x11"
           mkdir -p "$dist"
           python tools/export_boncuk_runtime.py "$dist/runtime" --extended
-          cp tools/boncuk_qt_host.py tools/boncuk_session.py tools/boncuk_geometry.py tools/boncuk_engine.py tools/boncuk_renderer.py tools/boncuk_extended_runtime.py tools/boncuk_pet_package.py tools/boncuk_pet_store.py tools/validate_runtime.py tools/requirements-qt-host.txt tools/requirements.txt "$dist/"
+          cp tools/boncuk_qt_host.py tools/boncuk_x11_preferences.py tools/boncuk_session.py tools/boncuk_geometry.py tools/boncuk_engine.py tools/boncuk_renderer.py tools/boncuk_extended_runtime.py tools/boncuk_pet_package.py tools/boncuk_pet_store.py tools/validate_runtime.py tools/requirements-qt-host.txt tools/requirements.txt "$dist/"
           cp LICENSE LICENSE-ASSETS.md VERSION "$dist/"
           cp docs/LINUX_X11_PREVIEW.md "$dist/README.md"
           cp tools/launch_boncuk_linux.sh "$dist/"
           library="$RUNNER_TEMP/boncuk-x11-test-library"
           identity="$(python tools/prepare_custom_pet_smoke.py "$dist/runtime" "$library")"
           cd "$dist"
-          xvfb-run -a env QT_QPA_PLATFORM=xcb XDG_SESSION_TYPE=x11 python boncuk_qt_host.py runtime --smoke --require-x11 --pet-library "$library" --expect-character "$identity"
+          xvfb-run -a env QT_QPA_PLATFORM=xcb XDG_SESSION_TYPE=x11 python boncuk_qt_host.py runtime --smoke --require-x11 --pet-library "$library" --expect-character "$identity" --preferences "$RUNNER_TEMP/boncuk-x11-test-preferences.json"
           xvfb-run -a env QT_DEBUG_PLUGINS=1 QT_QPA_PLATFORM=xcb XDG_SESSION_TYPE=x11 python boncuk_qt_host.py runtime --smoke --require-x11
           if env XDG_SESSION_TYPE=wayland python boncuk_qt_host.py runtime > wayland-rejection.txt 2>&1; then
             echo 'Unexpected Wayland acceptance'; exit 1

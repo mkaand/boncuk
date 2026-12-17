@@ -49,3 +49,5 @@ Maintain upstream tests and existing character contracts. Add platform-neutral v
 Owner versioning decision (2026-12-17): use numeric MAJOR.MINOR.PATCH versions from v0.7.0 onward. Preview status is recorded in GitHub Releases metadata; no suffixes in new version names. Never move historical tags. Future publication requires explicit owner approval and the complete CI/release gate; v1.0 stable signing requirements remain unchanged.
 
 Owner priority: before Sprint 12, close Linux/macOS feature gaps against Windows. Preserve published v0.7.0 and Windows package; deliver only changed Linux/macOS assets in a separately versioned update after all required CI gates pass. No Mac physical test requested; Creator wizard deferred.
+
+Parity batch 2: X11 local preferences and positioning added; GNOME/AppKit interaction and startup differences still open. No release until verification.

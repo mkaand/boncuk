@@ -1,7 +1,7 @@
 """Experimental Qt Windows and Linux X11 host for the shared Boncuk runtime.
 
-Separate from the accepted WPF EXE. No autostart, persistent preferences,
-fullscreen detection or system configuration changes in this preview.
+Separate from the accepted WPF EXE. Optional X11 local preferences;
+no autostart, fullscreen detection or system configuration changes.
 """
 import argparse
 import os
@@ -137,8 +137,18 @@ class QtHost:
         if visible:
             self.overlay.show()
 
-    def bind(self, session, library=None, active_character="boncuk"):
+    def bind(self, session, library=None, active_character="boncuk", preferences_path=None):
         self.session = self.overlay.session = session
+        def persist():
+            if preferences_path is not None:
+                from boncuk_x11_preferences import save, snapshot
+                try:
+                    save(preferences_path, snapshot(session))
+                except (OSError, ValueError) as error:
+                    QMessageBox.warning(self.overlay, "Boncuk preferences", str(error))
+        def change(fn, value):
+            fn(value)
+            persist()
         menu = QMenu(self.overlay)
         self.overlay.menu = menu
         base = Path(sys.executable).resolve().parent if getattr(sys,"frozen",False) else Path(__file__).resolve().parent
@@ -192,10 +202,10 @@ class QtHost:
             animations.addAction(state,lambda checked=False, s=state: session.select(s))
         sizes = menu.addMenu("Size")
         for size in (75,100,125,150):
-            sizes.addAction(str(size)+"%",lambda checked=False, n=size: session.resize(n))
+            sizes.addAction(str(size)+"%",lambda checked=False, n=size: change(session.resize,n))
         activity = menu.addMenu("Activity")
         for level in ("Calm","Normal","Active"):
-            activity.addAction(level,lambda checked=False, v=level: session.set_activity(v))
+            activity.addAction(level,lambda checked=False, v=level: change(session.set_activity,v))
         monitors = menu.addMenu("Display")
         def rebuild():
             monitors.clear()
@@ -203,21 +213,26 @@ class QtHost:
             for name in self.displays()[0]:
                 monitors.addAction(name,lambda checked=False, n=name: session.select_monitor(n))
         monitors.aboutToShow.connect(rebuild)
+        positions = menu.addMenu("Position")
+        for label, fraction in (("Left",0),("Center",.5),("Right",1)):
+            positions.addAction(label, lambda checked=False, f=fraction: session.position(f))
         pause = menu.addAction("Pause")
         pause.setCheckable(True)
-        pause.toggled.connect(session.set_paused)
+        pause.setChecked(session.paused)
+        pause.toggled.connect(lambda value: change(session.set_paused,value))
         top = menu.addAction("Always on top")
         top.setCheckable(True)
-        top.setChecked(True)
-        top.toggled.connect(session.set_topmost)
+        top.setChecked(session.topmost)
+        top.toggled.connect(lambda value: change(session.set_topmost,value))
         reaction = menu.addAction("Click reaction")
         reaction.setCheckable(True)
-        reaction.setChecked(True)
-        reaction.toggled.connect(session.set_click_reaction)
+        reaction.setChecked(session.click_reaction)
+        reaction.toggled.connect(lambda value: change(session.set_click_reaction,value))
         if not self.smoke or sys.platform.startswith("linux"):
             hide = menu.addAction("Hide")
             hide.setCheckable(True)
-            hide.toggled.connect(session.set_hidden)
+            hide.setChecked(session.manual_hidden)
+            hide.toggled.connect(lambda value: change(session.set_hidden,value))
             # Linux must remain recoverable even on desktops without a tray.
             if not self.smoke and QSystemTrayIcon.isSystemTrayAvailable():
                 icon = QIcon(QPixmap.fromImage(self.overlay.raster))
@@ -230,6 +245,14 @@ class QtHost:
                 self.controls.show()
             else:
                 raise RuntimeError("system tray unavailable; refusing to start a hidden or unrecoverable overlay")
+        if preferences_path is not None:
+            def reset_preferences():
+                from boncuk_x11_preferences import DEFAULT, apply
+                apply(session, DEFAULT)
+                for action, value in ((pause,False),(top,True),(reaction,True),(hide,False)):
+                    action.blockSignals(True);action.setChecked(value);action.blockSignals(False)
+                persist()
+            menu.addAction("Reset preferences",reset_preferences)
         menu.addAction("Quit",session.close)
         if not self.smoke:
             self.timer.start(15)
@@ -267,12 +290,15 @@ def main():
     parser.add_argument("--require-x11",action="store_true",help="require the actual XCB backend for CI smoke")
     parser.add_argument("--pet-library", type=Path, help="private local character library (source preview)")
     parser.add_argument("--expect-character", help=argparse.SUPPRESS)
+    parser.add_argument("--preferences", type=Path, help="X11 local preferences file")
     args = parser.parse_args()
     if args.expect_character and not args.smoke:
         parser.error("--expect-character is a smoke-test option")
     if args.pet_library and getattr(sys, "frozen", False):
         parser.error("custom character library is supported in the source preview only")
     linux = sys.platform.startswith("linux")
+    if args.preferences and not linux:
+        parser.error("persistent preferences option is for X11 only")
     if not args.smoke:
         if linux and (os.environ.get("XDG_SESSION_TYPE","").lower() != "x11" or not os.environ.get("DISPLAY")):
             parser.error("Linux preview requires a native X11 session; Wayland global placement is not supported")
@@ -296,7 +322,10 @@ def main():
     host = QtHost(app,args.smoke)
     session = Session(engine,Renderer(engine,runtime),host)
     try:
-        host.bind(session, library, active_character)
+        if args.preferences:
+            from boncuk_x11_preferences import apply, load
+            apply(session, load(args.preferences))
+        host.bind(session, library, active_character, args.preferences)
         if args.smoke:
             session.select("Walk")
             session.tick(0)
@@ -313,6 +342,15 @@ def main():
             assert host.overlay.isVisible()
             session.resize(125)
             assert host.overlay.width() == 225
+            session.position(1)
+            assert session.geometry.left == session.geometry.right_limit
+            if args.preferences:
+                from boncuk_x11_preferences import save, snapshot, load, apply
+                session.set_activity("Active");session.set_paused(True)
+                save(args.preferences,snapshot(session))
+                session.resize(75);session.set_paused(False)
+                apply(session,load(args.preferences))
+                assert session.geometry.size==125 and session.paused and session.engine.activity=="Active"
             if linux:
                 assert host.controls is not None and host.controls.isVisible()
                 session.set_hidden(True)

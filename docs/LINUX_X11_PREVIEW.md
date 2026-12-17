@@ -23,3 +23,7 @@ Optional `--pet-library <private-app-directory>` enables a Character menu in the
 ## Native character parity candidate
 
 Default Cat: Boncuk remains embedded. Custom imports a prepared portable v1 cat ZIP, validates exact built-in geometry/timing and atlas hashes, and persists selection without network access. Native GNOME accepts a local absolute ZIP path and applies selection after an explicit disable/enable; native macOS uses a file picker and applies after quit/relaunch. X11 launcher enables its local character library. No automatic restart, new runtime dependency, photo generation or OS security bypass. Invalid/missing selection falls back to Boncuk. Platform-specific drag, startup, diagnostics, fullscreen and physical GUI acceptance remain separate; do not claim complete parity yet.
+
+### X11 local settings parity
+
+The normal Linux launcher now uses local character and preferences paths (XDG_DATA_HOME and XDG_CONFIG_HOME). Persist size, activity, pause, hide, topmost and click reaction only; the display and position remain session-local. The menu includes Left/Center/Right position and reset preferences. Settings are bounded and atomically saved, invalid files fall back without rewriting. No startup entry or system configuration change. A hidden pet remains recoverable through the tray or controls window. Native XCB CI exercises persistence and positioning; physical desktop behavior remains untested.
