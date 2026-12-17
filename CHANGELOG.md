@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2 (development release candidate)
+
+- Fix GNOME Shell 46 Character menu: remove nested collapsible Custom submenu, keep Import cat ZIP directly in Character, refresh only the flat character section after successful import and on enable. Add source-level regression guard; real Shell acceptance pending.
+- Synchronize all platform versions; unchanged Windows, X11 and macOS runtime logic. Preserve v0.7.1/v0.7.0 assets and tags. Windows physical v0.7.1 acceptance 8/8; GNOME v0.7.1 acceptance 10/12 with Custom Cat menu failure and recovery pending. Unsigned development release; Sprint 12 signing remains on hold.
+
 ## 0.7.1 (development release candidate)
 
 - Synchronize all platform versions; native GNOME and AppKit custom character import, X11 local settings and positioning, opt-in interactions, startup and local diagnostics.

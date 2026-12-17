@@ -29,3 +29,7 @@ Start/Finish diagnostics reports extension-local callback and texture update rat
 
 ### Fullscreen candidate
 Mutter's selected-monitor fullscreen signal suspends animation and hides the actor, resuming on exit. Shell chrome stacking is intentionally native, not a Windows-style topmost switch. No compositor configuration change.
+
+### v0.7.2 Character menu fix
+
+OP-012 on GNOME 46 reproduced the nested Custom submenu closing before Import appeared. Character (next enable) now contains Default Cat: Boncuk, Import cat ZIP... and a flat list of imported IDs. The character section is built on enable and refreshed after a successful import, not on menu opening. Select the imported ID directly in Character, then disable/enable the extension. Source-level regression guard is not a live Shell test. Physical retest of import and default recovery is required.

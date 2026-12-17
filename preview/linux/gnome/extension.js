@@ -103,15 +103,16 @@ export default class Boncuk extends Extension {
             const characters=new PopupMenu.PopupSubMenuMenuItem('Character (next enable)');
             menu.addMenuItem(characters);
             characters.menu.addAction('Default Cat: Boncuk',()=>this._chooseCat('boncuk'));
-            const customs=new PopupMenu.PopupSubMenuMenuItem('Custom');
-            characters.menu.addMenuItem(customs);
-            const rebuildCats=()=>{
-                customs.menu.removeAll();
-                customs.menu.addAction('Import cat ZIP...',()=>this._importCat());
-                try{for(const id of this._pets.list())customs.menu.addAction((id===this._activeCat?'✓ ':'')+id.slice(0,16),()=>this._chooseCat(id));}
+            // GNOME Shell 46: use one collapsible level; a section is not a submenu.
+            characters.menu.addAction('Import cat ZIP...',()=>this._importCat());
+            const customList=new PopupMenu.PopupMenuSection();
+            characters.menu.addMenuItem(customList);
+            this._rebuildCats=()=>{
+                customList.removeAll();
+                try{for(const id of this._pets.list())customList.addAction((id===this._activeCat?'✓ ':'')+id.slice(0,16),()=>this._chooseCat(id));}
                 catch(e){Main.notify('Boncuk',e.message);}
             };
-            rebuildCats();customs.menu.connect('open-state-changed',(_,open)=>{if(open)rebuildCats();});
+            this._rebuildCats();
             for (const state of Object.keys(data.states))
                 poses.menu.addAction(state,()=>{this._engine.select(state);this._refresh();});
             const sizes=new PopupMenu.PopupSubMenuMenuItem('Size');
@@ -198,7 +199,7 @@ export default class Boncuk extends Extension {
             {label:'Import',default:true,action:()=>{
                 const path=entry.get_text().trim();dialog.close();
                 try{if(!GLib.path_is_absolute(path))throw Error('Use an absolute path');
-                    this._pets.import(path);Main.notify('Boncuk','Cat imported. Select it in Custom for next enable.');
+                    this._pets.import(path);this._rebuildCats?.();Main.notify('Boncuk','Cat imported. Select it in Character for next enable.');
                 }catch(e){Main.notify('Boncuk',e.message);}
             }}]);
         dialog.connect('closed',()=>{if(this._catDialog===dialog)this._catDialog=null;dialog.destroy();});
@@ -289,7 +290,7 @@ export default class Boncuk extends Extension {
     disable() {
         this._stop();this._pointer=null;this._interactive=false;this._diagStart=null;
         if(this._catDialog){this._catDialog.destroy();this._catDialog=null;}
-        this._pets=null;
+        this._rebuildCats=null;this._pets=null;
         for(const [obj,id] of this._signals??[])obj.disconnect(id);
         this._signals=[];
         if(this._actor){Main.layoutManager.removeChrome(this._actor);this._actor.destroy();this._actor=null;}
