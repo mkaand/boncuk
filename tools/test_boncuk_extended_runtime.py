@@ -23,6 +23,7 @@ class ExtendedRuntimeTest(unittest.TestCase):
         self.assertEqual(validate(self.root), 3)
         self.assertEqual(validate_extended(self.root), 9)
         self.assertEqual(len(self.data["states"]), 8)
+        self.assertEqual(sum(len(c["frames"]) for c in self.data["animations"].values()), 106)
         for name,base in [("loaf-idle","loaf"),("sleeping-idle","sleep"),("stretch","stretch"),("belly","belly"),("groom","groom"),("box","box")]:
             clip = self.data["animations"][name]
             with Image.open(self.root / clip["path"]) as atlas:
@@ -51,8 +52,8 @@ class ExtendedRuntimeTest(unittest.TestCase):
             "seated-idle":[(4799,0),(4800,1),(5000,0)],
             "loaf-idle":[(4800,1),(5000,0)],
             "sleeping-idle":[(224,0),(225,1),(449,1),(450,2),(1799,7),(1800,0)],
-            "stretch":[(900,6),(1799,11),(1800,0),(1950,0),(60000,0)],
-            "belly":[(625,5),(1499,11),(1500,0)],
+            "stretch":[(89,0),(90,1),(900,10),(1799,19),(1800,0),(1950,0),(60000,0)],
+            "belly":[(74,0),(75,1),(750,10),(1499,19),(1500,0)],
             "groom":[(499,0),(500,1),(1150,2),(1750,3),(2200,0)],
             "box":[(4799,0),(4800,1),(5000,0)]
         }.items():
