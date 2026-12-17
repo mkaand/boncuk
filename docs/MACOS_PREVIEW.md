@@ -11,3 +11,7 @@ Windows WPF, Linux X11, GNOME Wayland and macOS build from the same commit and c
 ## Native character parity candidate
 
 Default Cat: Boncuk remains embedded. Custom imports a prepared portable v1 cat ZIP, validates exact built-in geometry/timing and atlas hashes, and persists selection without network access. Native GNOME accepts a local absolute ZIP path and applies selection after an explicit disable/enable; native macOS uses a file picker and applies after quit/relaunch. X11 launcher enables its local character library. No automatic restart, new runtime dependency, photo generation or OS security bypass. Invalid/missing selection falls back to Boncuk. Platform-specific drag, startup, diagnostics, fullscreen and physical GUI acceptance remain separate; do not claim complete parity yet.
+
+### Interaction parity candidate
+
+A session-only interaction switch enables the pet's rectangular input area for horizontal dragging and the shared 2.4-second seated click reaction in Auto mode. It defaults OFF on every launch/enable, retaining click-through behavior, and does not install global input hooks or request accessibility permissions. GNOME cancels a drag on leaving the actor; AppKit uses view-local mouse events. In interactive mode transparent pixels inside the window/actor bounds may intercept clicks. Engine timing is tested automatically; graphical mouse delivery and compositor behavior remain unverified. No changes to Windows WPF or user system settings.

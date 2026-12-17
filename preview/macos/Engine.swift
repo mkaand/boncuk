@@ -8,7 +8,18 @@ struct Clip: Decodable {
     let frames: [Frame]
     let playback: String
 }
+struct ReactionFrame: Decodable {
+    let index: Int
+    let duration_ms: Double
+}
+struct ReactionPolicy: Decodable {
+    let mode: String
+    let state: String
+    let duration_ms: Double
+    let frames: [ReactionFrame]
+}
 struct Policy: Decodable {
+    let click_reaction: ReactionPolicy
     let demo_order: [String]
     let demo_duration_ms: [String: Double]
     let auto_duration_seconds: [String: [Int]]
@@ -51,6 +62,10 @@ struct Manifest: Decodable {
             })
         }
         try check(data.behavior.auto_cycle_align_ms == ["Sleep":1800,"Belly":1500,"Groom":2200] && data.behavior.avoid_repeat_after_seated)
+        let reaction=data.behavior.click_reaction
+        try check(reaction.mode=="Auto" && reaction.state=="Seated" && reaction.duration_ms==2400 &&
+                  reaction.frames.map{$0.index} == [1,0,1,0] &&
+                  reaction.frames.map{$0.duration_ms} == [350,850,200,1000])
         var count = 0
         for (name,clip) in data.animations {
             try check(!clip.frames.isEmpty && ["loop","once-hold-first"].contains(clip.playback))
@@ -75,6 +90,7 @@ final class Engine {
     private(set) var index = 0
     private(set) var carry = 0.0
     private(set) var duration = 0.0
+    private(set) var interaction = false
     var direction = 1
     var activity = "Normal"
     private(set) var lastNonseated: String?
@@ -82,7 +98,7 @@ final class Engine {
         self.data = data; self.rng = rng; enter("Walk")
     }
     private func enter(_ state: String) {
-        self.state = state; elapsed = 0; index = 0; carry = 0
+        self.state = state; elapsed = 0; index = 0; carry = 0; interaction = false
         let p = data.behavior
         if mode == "Auto" && state != "Seated" { lastNonseated = state }
         if mode == "Manual" { duration = .infinity }
@@ -95,6 +111,19 @@ final class Engine {
     }
     func select(_ state: String) { guard data.states[state] != nil else { return }; mode = "Manual"; enter(state) }
     func setMode(_ mode: String) { guard ["Auto","Demo"].contains(mode) else { return }; self.mode = mode; lastNonseated = nil; enter("Walk") }
+    @discardableResult func react() -> Bool {
+        let p=data.behavior.click_reaction
+        guard mode==p.mode else{return false}
+        enter(p.state);interaction=true;duration=p.duration_ms;return true
+    }
+    private var reactionFrame: (index:Int, wait:Double) {
+        var phase=elapsed
+        for f in data.behavior.click_reaction.frames{
+            if phase<f.duration_ms{return (f.index,f.duration_ms-phase)}
+            phase-=f.duration_ms
+        }
+        return (0,1)
+    }
     private func next() -> String {
         let p = data.behavior
         if mode == "Demo" { return p.demo_order[(p.demo_order.firstIndex(of:state)!+1)%p.demo_order.count] }
@@ -134,6 +163,7 @@ final class Engine {
     var frame: Frame {
         let frames = clip.frames
         if state == "Walk" { return frames[index] }
+        if interaction { return frames[reactionFrame.index] }
         let total = frames.reduce(0) { $0 + $1.duration_ms }
         if clip.playback == "once-hold-first" && elapsed >= total { return frames[0] }
         var phase = elapsed.truncatingRemainder(dividingBy:total)
@@ -141,6 +171,7 @@ final class Engine {
         return frames[0]
     }
     var nextDelay: Double {
+        if interaction{return max(1,min(reactionFrame.wait,duration-elapsed))}
         if state == "Walk" { return max(1,clip.frames[index].duration_ms-carry) }
         let total = clip.frames.reduce(0) { $0 + $1.duration_ms }
         var wait = Double.infinity

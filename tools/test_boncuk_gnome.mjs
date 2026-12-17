@@ -99,3 +99,16 @@ for(const state of Object.keys(data.behavior.auto_next_weights.Seated)){
     auto.enter(state);auto.enter('Seated');assert.notEqual(auto.next(),state);
 }
 console.log('PASS: autonomous cycle alignment and variety');
+
+const reaction=new Engine(data,()=>0.5);
+assert.equal(reaction.react(),true);
+assert.equal(reaction.state,'Seated');
+for(const f of data.behavior.click_reaction.frames){
+    assert.equal(reaction.frame().index,f.index);
+    assert.equal(reaction.nextDelay(),f.duration_ms);
+    reaction.advance(f.duration_ms,()=>{throw Error('reaction stride');});
+}
+assert.equal(reaction.interaction,false);
+reaction.setMode('Demo');assert.equal(reaction.react(),false);
+reaction.select('Walk');assert.equal(reaction.react(),false);
+console.log('PASS: shared click reaction timing and mode guard');

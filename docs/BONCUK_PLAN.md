@@ -51,3 +51,5 @@ Owner versioning decision (2026-12-17): use numeric MAJOR.MINOR.PATCH versions f
 Owner priority: before Sprint 12, close Linux/macOS feature gaps against Windows. Preserve published v0.7.0 and Windows package; deliver only changed Linux/macOS assets in a separately versioned update after all required CI gates pass. No Mac physical test requested; Creator wizard deferred.
 
 Parity batch 2: X11 local preferences and positioning added; GNOME/AppKit interaction and startup differences still open. No release until verification.
+
+Parity batch 3: opt-in, session-local GNOME/AppKit mouse interaction and deterministic click-reaction timing. Physical input acceptance remains pending.

@@ -5,6 +5,13 @@ import UniformTypeIdentifiers
 
 final class SpriteView: NSView {
     var image: CGImage? { didSet { needsDisplay = true } }
+    var pressed: ((CGFloat)->Void)?
+    var dragged: ((CGFloat)->Void)?
+    var released: ((CGFloat)->Void)?
+    override func acceptsFirstMouse(for event:NSEvent?)->Bool { true }
+    override func mouseDown(with event:NSEvent){pressed?(NSEvent.mouseLocation.x)}
+    override func mouseDragged(with event:NSEvent){dragged?(NSEvent.mouseLocation.x)}
+    override func mouseUp(with event:NSEvent){released?(NSEvent.mouseLocation.x)}
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.clear(dirtyRect)
@@ -74,6 +81,8 @@ final class Host: NSObject, NSApplicationDelegate {
     var hidden = false
     var paused = false
     var sleeping = false
+    var interactive = false
+    var pointer: (origin:CGFloat,start:CGFloat,dragged:Bool)?
     var last = 0.0
     var lastFrame: String?
     var actions: [() -> Void] = []
@@ -100,6 +109,9 @@ final class Host: NSObject, NSApplicationDelegate {
         p.ignoresMouseEvents = true; p.hidesOnDeactivate = false; p.level = .floating
         p.collectionBehavior = [.canJoinAllSpaces,.ignoresCycle]
         p.contentView = view; panel = p
+        view.pressed={[weak self] x in self?.pointerDown(x)}
+        view.dragged={[weak self] x in self?.pointerMove(x)}
+        view.released={[weak self] x in self?.pointerUp(x)}
         let item = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
         item.button?.title = "🐾"
         let menu = NSMenu()
@@ -126,6 +138,10 @@ final class Host: NSObject, NSApplicationDelegate {
         add("Reset preferences",to:menu) { [weak self] in
             guard let self = self else { return }
             self.size = 100; self.engine.activity = "Normal"; self.hidden = false; self.paused = false
+        }
+        add("Toggle interaction (session only)",to:menu){[weak self] in
+            guard let self=self else{return};self.interactive.toggle();self.pointer=nil
+            self.panel?.ignoresMouseEvents = !self.interactive
         }
         add("Pause / Resume",to:menu) { [weak self] in self?.paused.toggle() }
         add("Hide / Show",to:menu) { [weak self] in self?.hidden.toggle() }
@@ -226,6 +242,23 @@ final class Host: NSObject, NSApplicationDelegate {
             lastFrame = engine.frame.file; view.image = target
         }
     }
+    func pointerDown(_ location:CGFloat){
+        guard interactive,!hidden,!sleeping else{return}
+        pointer=(location,x ?? area()?.minX ?? 0,false)
+        timer?.invalidate();timer=nil
+    }
+    func pointerMove(_ location:CGFloat){
+        guard var p=pointer else{return}
+        let delta=location-p.origin
+        if p.dragged || abs(delta)>=4{p.dragged=true;pointer=p;x=p.start+delta;place()}
+    }
+    func pointerUp(_ location:CGFloat){
+        guard pointer != nil else{return};pointerMove(location)
+        let react=pointer?.dragged==false && !paused
+        pointer=nil
+        if react && engine.react(){transition=nil}
+        refresh()
+    }
     func step() {
         guard let a = area() else { return }
         let right = max(a.minX,a.maxX-width)
@@ -236,9 +269,9 @@ final class Host: NSObject, NSApplicationDelegate {
     }
     func refresh() {
         timer?.invalidate(); timer = nil
-        guard !hidden, !sleeping, area() != nil else { panel?.orderOut(nil); transition = nil; lastState = nil; lastFrame = nil; return }
+        guard !hidden, !sleeping, area() != nil else { pointer=nil;panel?.orderOut(nil); transition = nil; lastState = nil; lastFrame = nil; return }
         place(); if panel?.isVisible == false { panel?.orderFrontRegardless() }
-        if paused { return }
+        if paused || pointer != nil { return }
         last = ProcessInfo.processInfo.systemUptime
         schedule()
     }
@@ -315,6 +348,16 @@ do {
         e.setMode("Demo"); var seen = Set<String>()
         for _ in 0..<3000 { seen.insert(e.state); e.advance(30) {} }
         try verify(seen.count == 8)
+        let reaction=Engine(manifest,rng:{0.5})
+        try verify(reaction.react() && reaction.state=="Seated")
+        for f in manifest.behavior.click_reaction.frames{
+            try verify(reaction.frame.file==String(format:"frames/seated-idle-%02d.png",f.index))
+            try verify(reaction.nextDelay==f.duration_ms)
+            reaction.advance(f.duration_ms){}
+        }
+        try verify(!reaction.interaction)
+        reaction.setMode("Demo");try verify(!reaction.react())
+        reaction.select("Walk");try verify(!reaction.react())
         let prefs = Preferences(size:999,activity:"invalid",paused:true,hidden:false).validated()
         try verify(prefs.size == 100 && prefs.activity == "Normal" && prefs.paused)
         let decoded = try JSONDecoder().decode(Preferences.self,from:JSONEncoder().encode(prefs))
