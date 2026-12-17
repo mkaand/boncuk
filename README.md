@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.6.0--alpha.4-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.7.0--alpha.1-orange)](VERSION)
 [![Multiplatform CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -47,10 +47,9 @@ The original 40 PNGs remain intact. The shared portable runtime contains nine cl
 
 ## Download and run
 
-**Latest tagged preview:** [v0.6.0-alpha.4](https://github.com/mkaand/boncuk/tree/v0.6.0-alpha.4).  
-**Current main:** includes unreleased Custom Pet Platform development from [PR #44](https://github.com/mkaand/boncuk/pull/44). The next synchronized version is not yet tagged. Current development builds still carry the existing VERSION label; check source commit and workflow run in build-info.
+**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). The v0.7.0-alpha.1 prerelease candidate is published only after synchronized CI and release packaging pass. Until then, the last tagged preview is [v0.6.0-alpha.4](https://github.com/mkaand/boncuk/tree/v0.6.0-alpha.4).
 
-Download artifacts from a successful [GitHub Actions main run](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml?query=branch%3Amain) (GitHub login may be needed). These are alpha previews, not an official stable release.
+All four platform packages are available from successful [main CI runs](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml?query=branch%3Amain). These are alpha previews, not a stable release.
 
 | Platform | Preview | Instructions |
 | --- | --- | --- |
@@ -67,7 +66,7 @@ Windows previews are unsigned; inspect SHA-256 and the actual Authenticode statu
 
 The current importer accepts a **prepared portable v1 animation ZIP**, not a ZIP of photographs. It requires nine sprite atlases, matching geometry/timing and manifests with integrity hashes. It does not generate pixel art, animate photographs or send images to an AI service. See [Custom Pet Platform](docs/CUSTOM_PET_PLATFORM.md) for the current package contract.
 
-Photo-to-pixel-art character creation, friendlier names and generation of the complete animation set remain planned. Any future generation workflow is separate from the offline desktop runtime. The original Boncuk artwork cannot be overwritten by importing a character.
+A downloadable Custom Cat Template ZIP contains synthetic placeholder art and the exact nine-clip manifest. See the linked guide to replace the atlases and rebuild the hashes. The future Custom Cat Creator wizard and friendlier names remain planned; no creator UI is included. Any future generation workflow is separate from the offline desktop runtime. The original Boncuk artwork cannot be overwritten by importing a character.
 
 | Feature | Windows WPF | Qt Windows / X11 | GNOME Wayland | macOS |
 | --- | --- | --- | --- | --- |

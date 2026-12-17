@@ -41,7 +41,7 @@ Maintain upstream tests and existing character contracts. Add platform-neutral v
 
 ## Next work
 
-1. Finish GNOME/AppKit custom import, friendly character names and photo-to-pixel-art creation workflow (separate from offline runtime). Batch physical acceptance on Windows and GNOME. macOS physical testing remains unavailable.
+1. Owner priority 2026-12-17: publish the synchronized v0.7.0-alpha.1 prerelease for all existing platforms; no additional runtime features. Include a Custom Cat Template ZIP only. Defer GNOME/AppKit custom integration, friendlier names and the Custom Cat Creator wizard to subsequent development. Batch physical acceptance later; macOS physical testing remains unavailable.
 2. Use milestone-based physical acceptance; avoid repeating passed tests unnecessarily. Direct drag and transition blending remain open. No automatic session or security changes.
 3. Prepare trusted code signing and third-party redistribution review in parallel. Sprint 12 requires a trusted, timestamped standalone EXE and a real SmartScreen acceptance test without disabling security controls. Evaluate Microsoft Store as an additional channel; see CODE_SIGNING.md.
 4. Defer residual Windows seam refinement to the advanced animation milestone; no repeated Windows CPU/RAM tests unless a material regression is observed.
