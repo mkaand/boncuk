@@ -58,7 +58,7 @@ struct Manifest: Decodable {
                 count += 1
             }
         }
-        try check(count == 106 && data.states["Walk"] == ["walk-right","walk-left"])
+        try check(count == 110 && data.states["Walk"] == ["walk-right","walk-left"])
         return data
     }
 }

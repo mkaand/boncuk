@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0-alpha.3
+
+- Refine grooming across native Windows, Linux X11, GNOME Wayland and macOS: four approved poses plus four 100 ms premultiplied-alpha midpoints. Preserve original key-pose onset times and 2.2 s loop. No source art or walk changes. Shared frame inventory now 110.
+- Validate all eight grooming timing boundaries and midpoint construction; visual quality and resource impact remain physically untested. Alpha.2 CI passed all six jobs; keep synchronized gate.
+
 ## 0.6.0-alpha.2
 
 - Increase stretch and belly motion sampling from 12 to 20 frames each across all platform adapters. Keep existing spatial deformation, 1.8 s stretch and 1.5 s belly cycles, original source art and ground anchor. Stretch holds its neutral pose after one cycle. Frame inventory increases to 106. New samples use the existing inverse raster motion model, not newly drawn poses.

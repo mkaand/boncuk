@@ -81,6 +81,16 @@ class EngineTest(unittest.TestCase):
         self.advance(e,1)
         self.assertEqual(e.snapshot().frame,0)
 
+    def test_groom_cycle(self):
+        e = self.engine()
+        e.select("Groom",snap=True)
+        for i, duration in enumerate((400,100,550,100,500,100,350,100)):
+            self.assertEqual(e.snapshot().frame,i)
+            self.advance(e,duration-1)
+            self.assertEqual(e.snapshot().frame,i)
+            self.advance(e,1)
+            self.assertEqual(e.snapshot().frame,(i+1)%8)
+
     def test_click_and_interruption(self):
         e = self.engine()
         self.assertTrue(e.react())

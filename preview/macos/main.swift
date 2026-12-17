@@ -241,7 +241,7 @@ do {
     let manifest = try Manifest.load(root)
     let images = try loadImages(manifest,root:root)
     if CommandLine.arguments.contains("--self-test") {
-        try verify(images.count == 106)
+        try verify(images.count == 110)
         let e = Engine(manifest,rng:{0.5})
         e.select("Walk"); var steps = 0
         for _ in 0..<24 { e.advance(30) { steps += 1 } }
@@ -259,6 +259,15 @@ do {
         try verify(e.nextDelay == 75)
         for _ in 0..<20 { e.advance(75) {} }
         try verify(e.frame.file == "frames/belly-00.png")
+        e.select("Groom")
+        for (i, ms) in [400.0,100,550,100,500,100,350,100].enumerated() {
+            try verify(e.frame.file == String(format:"frames/groom-%02d.png",i))
+            try verify(e.nextDelay == ms)
+            e.advance(ms-1) {}
+            try verify(e.frame.file == String(format:"frames/groom-%02d.png",i))
+            e.advance(1) {}
+            try verify(e.frame.file == String(format:"frames/groom-%02d.png",(i+1)%8))
+        }
         e.setMode("Demo"); var seen = Set<String>()
         for _ in 0..<3000 { seen.insert(e.state); e.advance(30) {} }
         try verify(seen.count == 8)

@@ -17,7 +17,7 @@ EXTRA = {
     "sleeping-idle": ("sleep", [225]*8, "loop"),
     "stretch": ("stretch", [90]*20, "once-hold-first"),
     "belly": ("belly", [75]*20, "loop"),
-    "groom": ("groom", [500,650,600,450], "loop"),
+    "groom": ("groom", [400,100,550,100,500,100,350,100], "loop"),
     "box": ("box", [4800,200], "loop"),
 }
 CLIPS = {
@@ -108,10 +108,10 @@ def motion(source, name):
     return frames
 
 
-def sleep_frames(originals):
-    """Insert one alpha-correct midpoint between each approved breathing pose."""
+def interleave_midpoints(originals):
+    """Insert one alpha-correct midpoint between each approved source pose."""
     if len(originals) != 4 or any(im.size != SIZE or im.mode != "RGBA" for im in originals):
-        raise ValueError("invalid sleep sources")
+        raise ValueError("invalid pose sources")
     frames = []
     for i, a in enumerate(originals):
         b = originals[(i+1)%4]
@@ -130,9 +130,9 @@ def export_extended(output, images):
     (root / "extensions").mkdir()
     for name,(base,durations,playback) in EXTRA.items():
         frames = motion(images[f"rest/{base}-00.png"],base) if base in ("stretch","belly") else [
-            images[f"rest/{base}-{i:02d}.png"] for i in range(4 if base == "sleep" else len(durations))]
-        if base == "sleep":
-            frames = sleep_frames(frames)
+            images[f"rest/{base}-{i:02d}.png"] for i in range(4 if base in ("sleep","groom") else len(durations))]
+        if base in ("sleep","groom"):
+            frames = interleave_midpoints(frames)
         if len(frames) != len(durations):
             raise ValueError("motion frame count mismatch")
         w,h = SIZE

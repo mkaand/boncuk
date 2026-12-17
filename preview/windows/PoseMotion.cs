@@ -76,13 +76,13 @@ namespace Boncuk {
             return frames;
         }
 
-        internal static BitmapSource[] SleepFrames(BitmapSource[] source) {
-            if (source.Length != 4) throw new ArgumentException("Expected four sleep poses");
+        internal static BitmapSource[] InterleaveMidpoints(BitmapSource[] source) {
+            if (source.Length != 4) throw new ArgumentException("Expected four source poses");
             var frames = new BitmapSource[8];
             for (int i=0;i<4;i++) {
                 BitmapSource a = source[i], b = source[(i+1)%4];
                 if (a.PixelWidth != 240 || a.PixelHeight != 176 || b.PixelWidth != 240 || b.PixelHeight != 176)
-                    throw new ArgumentException("Unexpected sleep canvas");
+                    throw new ArgumentException("Unexpected pose canvas");
                 byte[] first = Pixels(a), next = Pixels(b), mid = new byte[first.Length];
                 for (int j=0;j<mid.Length;j++) mid[j] = (byte)((first[j]+next[j])/2);
                 var bitmap = BitmapSource.Create(240,176,a.DpiX,a.DpiY,PixelFormats.Pbgra32,null,mid,960);
@@ -92,7 +92,7 @@ namespace Boncuk {
             return frames;
         }
 
-        internal static bool VerifySleep(BitmapSource[] frames) {
+        internal static bool VerifyMidpoints(BitmapSource[] frames) {
             if (frames.Length != 8) return false;
             for (int i=0;i<4;i++) {
                 byte[] a = Pixels(frames[2*i]), b = Pixels(frames[(2*i+2)%8]), m = Pixels(frames[2*i+1]);
