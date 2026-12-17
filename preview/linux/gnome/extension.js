@@ -62,6 +62,12 @@ export default class Boncuk extends Extension {
             this._indicator.add_child(icon);
             Main.panel.addToStatusArea(this.uuid,this._indicator);
             const menu=this._indicator.menu;
+            const [versionOK,versionBytes]=GLib.file_get_contents(GLib.build_filenamev([this.path,'VERSION']));
+            if(versionOK){
+                const version=new TextDecoder().decode(versionBytes).trim();
+                menu.addMenuItem(new PopupMenu.PopupMenuItem('Boncuk '+version,{reactive:false,can_focus:false}));
+                menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+            }
             menu.addAction('Autonomous',()=>{this._engine.setMode('Auto');this._refresh();});
             menu.addAction('Demo',()=>{this._engine.setMode('Demo');this._refresh();});
             const poses=new PopupMenu.PopupSubMenuMenuItem('Animation');
@@ -170,7 +176,7 @@ export default class Boncuk extends Extension {
     _refresh() {
         this._stop();
         if(!this._actor)return;
-        const visible=!this._hidden&&!Main.overview.visible&&!Main.sessionMode.isLocked&&!Main.sessionMode.isGreeter;
+        const visible=Main.layoutManager.monitors.length>0&&!this._hidden&&!Main.overview.visible&&!Main.sessionMode.isLocked&&!Main.sessionMode.isGreeter;
         this._actor.visible=visible;
         if(!visible){this._transition=null;this._visibleFrame=null;this._lastState=null;this._lastFrame=null;return;}
         this._draw();

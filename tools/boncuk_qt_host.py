@@ -141,6 +141,15 @@ class QtHost:
         self.session = self.overlay.session = session
         menu = QMenu(self.overlay)
         self.overlay.menu = menu
+        base = Path(sys.executable).resolve().parent if getattr(sys,"frozen",False) else Path(__file__).resolve().parent
+        version = "Preview"
+        for candidate in (base/"VERSION",base.parent/"VERSION"):
+            if candidate.is_file():
+                version = candidate.read_text(encoding="utf-8").strip()
+                break
+        version_action = menu.addAction("Boncuk "+version)
+        version_action.setEnabled(False)
+        menu.addSeparator()
         menu.addAction("Autonomous",lambda: session.set_mode("Auto"))
         menu.addAction("Demo",lambda: session.set_mode("Demo"))
         animations = menu.addMenu("Animation")
@@ -178,7 +187,7 @@ class QtHost:
             if not self.smoke and QSystemTrayIcon.isSystemTrayAvailable():
                 icon = QIcon(QPixmap.fromImage(self.overlay.raster))
                 self.tray = QSystemTrayIcon(icon,self.overlay)
-                self.tray.setToolTip("Boncuk Shared Host (experimental)")
+                self.tray.setToolTip("Boncuk "+version+" (experimental)")
                 self.tray.setContextMenu(menu)
                 self.tray.show()
             elif sys.platform.startswith("linux"):

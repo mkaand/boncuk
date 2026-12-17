@@ -25,6 +25,38 @@ func loadImages(_ data: Manifest, root: URL) throws -> [String:CGImage] {
     return images
 }
 
+struct Preferences: Codable {
+    var size = 100
+    var activity = "Normal"
+    var paused = false
+    var hidden = false
+    func validated() -> Self {
+        var p = self
+        if ![75,100,125,150].contains(p.size) { p.size = 100 }
+        if !["Calm","Normal","Active"].contains(p.activity) { p.activity = "Normal" }
+        return p
+    }
+}
+func blend(_ a: CGImage, _ b: CGImage, _ t: Double) -> CGImage {
+    if t <= 0 { return a }; if t >= 1 { return b }
+    guard a.width == b.width, a.height == b.height,
+          let ctx = CGContext(data:nil,width:a.width,height:a.height,bitsPerComponent:8,
+                              bytesPerRow:a.width*4,space:CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else { return b }
+    let rect = CGRect(x:0,y:0,width:CGFloat(a.width),height:CGFloat(a.height))
+    let k = CGFloat(t*t*(3-2*t))
+    ctx.clear(rect)
+    ctx.interpolationQuality = .none
+    ctx.setBlendMode(.copy); ctx.setAlpha(1-k); ctx.draw(a,in:rect)
+    ctx.setBlendMode(.plusLighter); ctx.setAlpha(k); ctx.draw(b,in:rect)
+    return ctx.makeImage() ?? b
+}
+struct Transition {
+    let source: CGImage
+    let target: CGImage
+    let duration: Double
+    var elapsed = 0.0
+}
 final class Host: NSObject, NSApplicationDelegate {
     let engine: Engine
     let images: [String:CGImage]
@@ -41,7 +73,23 @@ final class Host: NSObject, NSApplicationDelegate {
     var last = 0.0
     var lastFrame: String?
     var actions: [() -> Void] = []
-    init(_ engine: Engine, images: [String:CGImage]) { self.engine = engine; self.images = images }
+    var displayMenu: NSMenu?
+    var displayID: UInt32?
+    var lastState: String?
+    var transition: Transition?
+    init(_ engine: Engine, images: [String:CGImage]) {
+        self.engine = engine; self.images = images
+        if let data = UserDefaults.standard.data(forKey:"BoncukPreferences"), data.count <= 4096,
+           let saved = try? JSONDecoder().decode(Preferences.self,from:data) {
+            let p = saved.validated()
+            size = CGFloat(p.size); engine.activity = p.activity; paused = p.paused; hidden = p.hidden
+            engine.setMode("Auto")
+        }
+    }
+    func save() {
+        let p = Preferences(size:Int(size),activity:engine.activity,paused:paused,hidden:hidden).validated()
+        if let data = try? JSONEncoder().encode(p) { UserDefaults.standard.set(data,forKey:"BoncukPreferences") }
+    }
     func applicationDidFinishLaunching(_ notification: Notification) {
         let p = NSPanel(contentRect:.zero,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:true)
         p.backgroundColor = .clear; p.isOpaque = false; p.hasShadow = false
@@ -59,9 +107,25 @@ final class Host: NSObject, NSApplicationDelegate {
         for n in [75,100,125,150] { add("\(n)%",to:sizes) { [weak self] in self?.size = CGFloat(n) } }
         let levels = submenu("Activity",menu)
         for level in ["Calm","Normal","Active"] { add(level,to:levels) { [weak self] in self?.engine.activity = level } }
+        displayMenu = submenu("Display",menu)
+        rebuildDisplays()
+        let positions = submenu("Position",menu)
+        for (label,fraction) in [("Left",0.0),("Center",0.5),("Right",1.0)] {
+            add(label,to:positions) { [weak self] in
+                guard let self = self, let a = self.area() else { return }
+                self.x = a.minX+max(0,a.width-self.width)*CGFloat(fraction)
+            }
+        }
+        add("Reset preferences",to:menu) { [weak self] in
+            guard let self = self else { return }
+            self.size = 100; self.engine.activity = "Normal"; self.hidden = false; self.paused = false
+        }
         add("Pause / Resume",to:menu) { [weak self] in self?.paused.toggle() }
         add("Hide / Show",to:menu) { [weak self] in self?.hidden.toggle() }
         menu.addItem(.separator())
+        let version = Bundle.main.object(forInfoDictionaryKey:"BoncukVersion") as? String ?? "Preview"
+        let versionItem = NSMenuItem(title:"Boncuk "+version,action:nil,keyEquivalent:"")
+        versionItem.isEnabled = false; menu.addItem(versionItem)
         add("Quit Boncuk",to:menu) { NSApp.terminate(nil) }
         item.menu = menu; status = item
         let center = NSWorkspace.shared.notificationCenter
@@ -79,9 +143,30 @@ final class Host: NSObject, NSApplicationDelegate {
         let item = NSMenuItem(title:title,action:nil,keyEquivalent:"")
         let sub = NSMenu(); item.submenu = sub; menu.addItem(item); return sub
     }
-    @objc func invoke(_ sender: NSMenuItem) { actions[sender.tag](); refresh() }
-    func applicationDidChangeScreenParameters(_ notification: Notification) { refresh() }
-    func area() -> CGRect? { NSScreen.screens.first?.visibleFrame }
+    @objc func invoke(_ sender: NSMenuItem) { actions[sender.tag](); save(); refresh() }
+    func screenID(_ screen: NSScreen) -> UInt32? {
+        (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+    }
+    func rebuildDisplays() {
+        guard let menu = displayMenu else { return }
+        menu.removeAllItems()
+        let primary = NSMenuItem(title:"Primary",action:#selector(selectDisplay(_:)),keyEquivalent:"")
+        primary.target = self; menu.addItem(primary)
+        for (i,screen) in NSScreen.screens.enumerated() {
+            guard let id = screenID(screen) else { continue }
+            let item = NSMenuItem(title:"Display \(i+1) (\(screen.localizedName))",action:#selector(selectDisplay(_:)),keyEquivalent:"")
+            item.representedObject = NSNumber(value:id); item.target = self; menu.addItem(item)
+        }
+    }
+    @objc func selectDisplay(_ sender: NSMenuItem) {
+        displayID = (sender.representedObject as? NSNumber)?.uint32Value
+        x = nil; refresh()
+    }
+    func applicationDidChangeScreenParameters(_ notification: Notification) { rebuildDisplays(); refresh() }
+    func area() -> CGRect? {
+        if let id = displayID, let screen = NSScreen.screens.first(where:{screenID($0)==id}) { return screen.visibleFrame }
+        return NSScreen.screens.first?.visibleFrame
+    }
     var width: CGFloat { 180*size/100 }
     var height: CGFloat { 132*size/100 }
     func place() {
@@ -90,8 +175,23 @@ final class Host: NSObject, NSApplicationDelegate {
         x = max(a.minX,min(right,x ?? a.minX))
         let frame = CGRect(x:(x ?? a.minX).rounded(),y:a.minY,width:width,height:height)
         if panel.frame != frame { panel.setFrame(frame,display:false) }
+        guard let target = images[engine.frame.file] else { return }
+        if lastState != engine.state {
+            if let previous = lastState, let source = view.image, !paused {
+                let duration = Set([previous,engine.state]) == Set(["Walk","Seated"]) ? 300.0 : 180.0
+                transition = Transition(source:source,target:target,duration:duration)
+            }
+            lastState = engine.state
+        }
+        if let t = transition {
+            if paused || t.elapsed >= t.duration { transition = nil }
+            else {
+                view.image = blend(t.source,t.target,t.elapsed/t.duration)
+                lastFrame = nil; return
+            }
+        }
         if lastFrame != engine.frame.file {
-            lastFrame = engine.frame.file; view.image = images[engine.frame.file]
+            lastFrame = engine.frame.file; view.image = target
         }
     }
     func step() {
@@ -104,20 +204,23 @@ final class Host: NSObject, NSApplicationDelegate {
     }
     func refresh() {
         timer?.invalidate(); timer = nil
-        guard !hidden, !sleeping, area() != nil else { panel?.orderOut(nil); return }
+        guard !hidden, !sleeping, area() != nil else { panel?.orderOut(nil); transition = nil; lastState = nil; lastFrame = nil; return }
         place(); if panel?.isVisible == false { panel?.orderFrontRegardless() }
         if paused { return }
         last = ProcessInfo.processInfo.systemUptime
         schedule()
     }
     func schedule() {
-        let delay = engine.nextDelay/1000
+        let delay = (transition.map { max(1,min(30,$0.duration-$0.elapsed)) } ?? engine.nextDelay)/1000
         let t = Timer(timeInterval:delay,repeats:false) { [weak self] _ in
             guard let self = self else { return }
             let now = ProcessInfo.processInfo.systemUptime
             let elapsed = now-self.last
             self.last = now
-            if elapsed <= delay+0.5 { self.engine.advance(elapsed*1000) { self.step() } }
+            if elapsed <= delay+0.5 {
+                if self.transition != nil { self.transition?.elapsed += min(elapsed*1000,100) }
+                else { self.engine.advance(elapsed*1000) { self.step() } }
+            }
             self.place(); self.schedule()
         }
         t.tolerance = min(0.002,delay*0.05)
@@ -149,7 +252,16 @@ do {
         e.setMode("Demo"); var seen = Set<String>()
         for _ in 0..<3000 { seen.insert(e.state); e.advance(30) {} }
         try verify(seen.count == 8)
-        print("PASS: native macOS image decode, frame timing, walk stride and eight-state demo; no interactive desktop")
+        let prefs = Preferences(size:999,activity:"invalid",paused:true,hidden:false).validated()
+        try verify(prefs.size == 100 && prefs.activity == "Normal" && prefs.paused)
+        let decoded = try JSONDecoder().decode(Preferences.self,from:JSONEncoder().encode(prefs))
+        try verify(decoded.size == prefs.size && decoded.paused)
+        let a = images[manifest.animations["walk-right"]!.frames[0].file]!
+        let b = images[manifest.animations["walk-left"]!.frames[0].file]!
+        try verify(blend(a,b,0) === a && blend(a,b,1) === b)
+        let mid = blend(a,b,0.5)
+        try verify(mid.width == 240 && mid.height == 176)
+        print("PASS: native macOS image decode, frame timing, walk stride, eight-state demo, preferences and transition endpoints; no interactive desktop")
     } else {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
