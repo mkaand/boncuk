@@ -232,12 +232,17 @@ jobs:
           $env:QT_QPA_PLATFORM = 'offscreen'
           python tools/boncuk_qt_host.py $runtime --smoke
           if ($LASTEXITCODE -ne 0) { throw 'Qt offscreen smoke failed' }
-          $files = @('boncuk_qt_host.py','boncuk_session.py','boncuk_geometry.py','boncuk_engine.py','boncuk_renderer.py','boncuk_extended_runtime.py','requirements-qt-host.txt','requirements.txt')
+          $files = @('boncuk_qt_host.py','boncuk_session.py','boncuk_geometry.py','boncuk_engine.py','boncuk_renderer.py','boncuk_extended_runtime.py','boncuk_pet_package.py','boncuk_pet_store.py','validate_runtime.py','requirements-qt-host.txt','requirements.txt')
           foreach ($file in $files) { Copy-Item (Join-Path 'tools' $file) $dist }
           Copy-Item LICENSE,LICENSE-ASSETS.md,VERSION $dist
           Copy-Item docs/WINDOWS_SHARED_HOST.md (Join-Path $dist 'README.md')
           python (Join-Path $dist 'boncuk_qt_host.py') $runtime --smoke
           if ($LASTEXITCODE -ne 0) { throw 'Packaged host smoke failed' }
+          $library = Join-Path $env:RUNNER_TEMP 'boncuk-win-test-library'
+          $identity = python tools/prepare_custom_pet_smoke.py $runtime $library
+          if ($LASTEXITCODE -ne 0) { throw 'Custom fixture failed' }
+          python (Join-Path $dist 'boncuk_qt_host.py') $runtime --smoke --pet-library $library --expect-character $identity
+          if ($LASTEXITCODE -ne 0) { throw 'Selected character smoke failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: Boncuk-Windows-Shared-Host-experimental
@@ -304,11 +309,14 @@ jobs:
           dist="$RUNNER_TEMP/boncuk-linux-x11"
           mkdir -p "$dist"
           python tools/export_boncuk_runtime.py "$dist/runtime" --extended
-          cp tools/boncuk_qt_host.py tools/boncuk_session.py tools/boncuk_geometry.py tools/boncuk_engine.py tools/boncuk_renderer.py tools/boncuk_extended_runtime.py tools/requirements-qt-host.txt tools/requirements.txt "$dist/"
+          cp tools/boncuk_qt_host.py tools/boncuk_session.py tools/boncuk_geometry.py tools/boncuk_engine.py tools/boncuk_renderer.py tools/boncuk_extended_runtime.py tools/boncuk_pet_package.py tools/boncuk_pet_store.py tools/validate_runtime.py tools/requirements-qt-host.txt tools/requirements.txt "$dist/"
           cp LICENSE LICENSE-ASSETS.md VERSION "$dist/"
           cp docs/LINUX_X11_PREVIEW.md "$dist/README.md"
           cp tools/launch_boncuk_linux.sh "$dist/"
+          library="$RUNNER_TEMP/boncuk-x11-test-library"
+          identity="$(python tools/prepare_custom_pet_smoke.py "$dist/runtime" "$library")"
           cd "$dist"
+          xvfb-run -a env QT_QPA_PLATFORM=xcb XDG_SESSION_TYPE=x11 python boncuk_qt_host.py runtime --smoke --require-x11 --pet-library "$library" --expect-character "$identity"
           xvfb-run -a env QT_DEBUG_PLUGINS=1 QT_QPA_PLATFORM=xcb XDG_SESSION_TYPE=x11 python boncuk_qt_host.py runtime --smoke --require-x11
           if env XDG_SESSION_TYPE=wayland python boncuk_qt_host.py runtime > wayland-rejection.txt 2>&1; then
             echo 'Unexpected Wayland acceptance'; exit 1

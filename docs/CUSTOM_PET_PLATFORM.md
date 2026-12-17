@@ -11,3 +11,7 @@ Next: native import/selection, platform-specific bounded decoding, atomic storag
 ## Development library CLI
 
 `python tools/boncuk_pet_store.py --root <private-app-directory> import character.zip` returns a SHA-256 identity. `list`, `select <identity>`, `current` and `select boncuk` operate offline. Import does not activate the pet. Packages are staged and validated before a same-filesystem rename, existing identities are revalidated rather than overwritten, and selection is atomically replaced. Missing or invalid selected packages fall back to built-in Boncuk without rewriting preferences. This reference implementation assumes an app-owned directory with no concurrent untrusted local writers; it is not an OS sandbox. Native UI and host adapters are not integrated yet.
+
+## Qt source preview integration (development)
+
+Optional `--pet-library <private-app-directory>` enables a Character menu in the experimental Windows/Linux X11 source host. Import and explicit selection persist locally; a normal quit/relaunch with the same arguments activates the selected runtime. No automatic restart, default behavior change or network use. Missing or invalid selection falls back to bundled Boncuk. The WPF standalone EXE, GNOME Wayland and AppKit native hosts are not yet integrated. Frozen Qt redistribution remains gated.

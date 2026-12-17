@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from PySide6.QtCore import Qt, QTimer, QEvent
 from PySide6.QtGui import QImage, QPainter, QIcon, QPixmap
-from PySide6.QtWidgets import QApplication, QWidget, QSystemTrayIcon, QMenu, QVBoxLayout, QPushButton, QLabel
+from PySide6.QtWidgets import QApplication, QWidget, QSystemTrayIcon, QMenu, QVBoxLayout, QPushButton, QLabel, QFileDialog, QMessageBox
 
 from boncuk_engine import Engine
 from boncuk_renderer import Renderer
@@ -137,7 +137,7 @@ class QtHost:
         if visible:
             self.overlay.show()
 
-    def bind(self, session):
+    def bind(self, session, library=None, active_character="boncuk"):
         self.session = self.overlay.session = session
         menu = QMenu(self.overlay)
         self.overlay.menu = menu
@@ -150,6 +150,37 @@ class QtHost:
         version_action = menu.addAction("Boncuk "+version)
         version_action.setEnabled(False)
         menu.addSeparator()
+        if library is not None:
+            pets = menu.addMenu("Character (next launch)")
+            def report(error):
+                QMessageBox.warning(self.overlay, "Character library", str(error))
+            def choose(identity):
+                try:
+                    library.select(identity)
+                    QMessageBox.information(self.overlay, "Character selected",
+                        "Selection saved. Quit and reopen Boncuk to apply it.")
+                except (ValueError, OSError, RuntimeError, SyntaxError) as error:
+                    report(error)
+            def import_pet():
+                path, _ = QFileDialog.getOpenFileName(self.overlay, "Import character",
+                                                      "", "Character ZIP (*.zip)")
+                if path:
+                    try:
+                        library.install(path)
+                        QMessageBox.information(self.overlay, "Character imported",
+                            "Choose the character from this menu to activate it on next launch.")
+                    except (ValueError, OSError, RuntimeError, SyntaxError) as error:
+                        report(error)
+            def rebuild_pets():
+                pets.clear()
+                active = pets.addAction("Running: " + active_character[:16])
+                active.setEnabled(False)
+                pets.addAction("Import ZIP...", import_pet)
+                pets.addSeparator()
+                pets.addAction("Default Boncuk", lambda: choose("boncuk"))
+                for identity in library.installed():
+                    pets.addAction(identity, lambda checked=False, value=identity: choose(value))
+            pets.aboutToShow.connect(rebuild_pets)
         menu.addAction("Autonomous",lambda: session.set_mode("Auto"))
         menu.addAction("Demo",lambda: session.set_mode("Demo"))
         animations = menu.addMenu("Animation")
@@ -230,7 +261,13 @@ def main():
     parser.add_argument("runtime",nargs="?",type=Path,default=(Path(sys.executable).resolve().parent if getattr(sys,"frozen",False) else Path(__file__).resolve().parent)/"runtime")
     parser.add_argument("--smoke",action="store_true")
     parser.add_argument("--require-x11",action="store_true",help="require the actual XCB backend for CI smoke")
+    parser.add_argument("--pet-library", type=Path, help="private local character library (source preview)")
+    parser.add_argument("--expect-character", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.expect_character and not args.smoke:
+        parser.error("--expect-character is a smoke-test option")
+    if args.pet_library and getattr(sys, "frozen", False):
+        parser.error("custom character library is supported in the source preview only")
     linux = sys.platform.startswith("linux")
     if not args.smoke:
         if linux and (os.environ.get("XDG_SESSION_TYPE","").lower() != "x11" or not os.environ.get("DISPLAY")):
@@ -241,11 +278,21 @@ def main():
     if (args.require_x11 or (linux and not args.smoke)) and app.platformName() != "xcb":
         parser.error("XCB backend required; no automatic compositor or session changes")
     app.setQuitOnLastWindowClosed(False)
-    engine = Engine(args.runtime,seed=42 if args.smoke else None)
+    runtime = args.runtime
+    library, active_character = None, "boncuk"
+    if args.pet_library:
+        from boncuk_pet_store import PetLibrary
+        library = PetLibrary(args.pet_library)
+        active_character, selected = library.current()
+        if selected is not None:
+            runtime = selected
+    if args.expect_character and args.expect_character != active_character:
+        raise RuntimeError("unexpected selected character")
+    engine = Engine(runtime,seed=42 if args.smoke else None)
     host = QtHost(app,args.smoke)
-    session = Session(engine,Renderer(engine,args.runtime),host)
+    session = Session(engine,Renderer(engine,runtime),host)
     try:
-        host.bind(session)
+        host.bind(session, library, active_character)
         if args.smoke:
             session.select("Walk")
             session.tick(0)

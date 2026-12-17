@@ -17,8 +17,8 @@ An offline desktop companion inspired by Boncuk, with a reusable character pipel
 | 8 | Linux (X11 and Wayland separately) | X11 virtual CI PASS; GNOME 46 Wayland alpha.2 physical OP-009 PASS; alpha.4 refinement CI PASS; physical refinement acceptance pending |
 | 9 | macOS AppKit adaptation | Universal native alpha.1 automated build/self-test PASS; alpha.2 controls merged; synchronized alpha.4 CI PASS; physical NOT TESTED (owner has no Mac) |
 | 10 | Advanced anatomical animations | Completed automated scope; alpha.4 main 6/6 CI and tag PASS; physical refinements pending |
-| 11 | Custom pet platform | Active draft PR #44; package validation CI PASS; local library and selection under development |
-| 12 | Stable multiplatform release | Pending |
+| 11 | Custom pet platform | Active draft PR #44; package validation CI PASS; local library and selection CI PASS; Qt source host integration in development |
+| 12 | Stable multiplatform release | Pending; trusted Windows Authenticode signature and SmartScreen acceptance mandatory (owner decision 2026-12-17) |
 
 Version roadmap: 0.2.x Windows/shared runtime, 0.4.x Linux, 0.5.x synchronized Windows/Linux/macOS previews, 0.6–0.9 advanced animation/custom pets. Distribution/signing work remains open (0.3.x deferred); 1.0 stable subject to acceptance. Owner requires common version and parallel platform CI from 0.5.0-alpha.1 onward. A common version does not imply exact platform feature parity or automatic device updates. macOS physical testing will not be assigned to the owner.
 
@@ -43,5 +43,5 @@ Maintain upstream tests and existing character contracts. Add platform-neutral v
 
 1. Complete custom pet local library and native host adapters, then batch physical acceptance of Windows and GNOME. macOS physical testing remains unavailable.
 2. Use milestone-based physical acceptance; avoid repeating passed tests unnecessarily. Direct drag and transition blending remain open. No automatic session or security changes.
-3. Keep distribution/signing and third-party redistribution review open in parallel (0.3.x milestone deferred, not complete).
+3. Prepare trusted code signing and third-party redistribution review in parallel. Sprint 12 requires a trusted, timestamped standalone EXE and a real SmartScreen acceptance test without disabling security controls. Evaluate Microsoft Store as an additional channel; see CODE_SIGNING.md.
 4. Defer residual Windows seam refinement to the advanced animation milestone; no repeated Windows CPU/RAM tests unless a material regression is observed.

@@ -15,3 +15,7 @@ The dependency installation is explicit and local to the virtual environment; no
 ## Evidence and limitations
 
 Linux CI exercises the actual Qt XCB backend in an isolated Xvfb server, including overlay geometry/raster, hide/show, resize, control-window fallback and quit. It separately rejects a Wayland session. Xvfb is not a real Zorin desktop or compositing window manager. Real transparency, edge walking, taskbar/work-area placement, input, tray, focus, display changes and resource use require physical acceptance. No persistence, single-instance protection, fullscreen detection, autostart, installer or signed binary yet. Residual visual seam imperfections are known backlog, not claimed fixed. This preview is source-run, not a distributable standalone executable.
+
+## Qt source preview integration (development)
+
+Optional `--pet-library <private-app-directory>` enables a Character menu in the experimental Windows/Linux X11 source host. Import and explicit selection persist locally; a normal quit/relaunch with the same arguments activates the selected runtime. No automatic restart, default behavior change or network use. Missing or invalid selection falls back to bundled Boncuk. The WPF standalone EXE, GNOME Wayland and AppKit native hosts are not yet integrated. Frozen Qt redistribution remains gated.
