@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.7.1-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.7.2-orange)](VERSION)
 [![Multiplatform CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -47,7 +47,7 @@ The original 40 PNGs remain intact. The shared portable runtime contains nine cl
 
 ## Download and run
 
-**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.7.1 is the synchronized development release candidate; v0.7.0 remains available. All four platforms are built from the same canonical version and commit. This is not v1.0 Stable.
+**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.7.2 is the synchronized GNOME Custom Cat menu fix candidate; v0.7.1 and v0.7.0 remain available. All four platforms are built from the same canonical version and commit. This is not v1.0 Stable.
 
 | Platform | Preview | Instructions |
 | --- | --- | --- |

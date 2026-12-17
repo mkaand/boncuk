@@ -116,3 +116,15 @@ console.log('PASS: shared click reaction timing and mode guard');
 const {diagnosticSummary}=await import(pathToFileURL(path.join(root,'diagnostics.js')));
 assert.deepEqual(diagnosticSummary({time:0,ticks:0,draws:0},{time:2000000,ticks:60,draws:40}),{seconds:2,ticks:30,draws:20});
 assert.throws(()=>diagnosticSummary({time:0,ticks:0,draws:0},{time:0,ticks:0,draws:0}));
+
+// Source-level regression guard: GNOME 46's Character submenu must have only one
+// collapsible level. This does not substitute for real Shell UI acceptance.
+const extensionSource=fs.readFileSync(path.join(root,'extension.js'),'utf8');
+const characterMenu=extensionSource.slice(extensionSource.indexOf("const characters="),extensionSource.indexOf("for (const state of Object.keys(data.states))"));
+assert(characterMenu.includes("characters.menu.addAction('Import cat ZIP...'"));
+assert(characterMenu.includes('new PopupMenu.PopupMenuSection()'));
+assert.equal((characterMenu.match(/new PopupMenu\.PopupSubMenuMenuItem/g)||[]).length,1);
+assert(!characterMenu.includes('open-state-changed'));
+assert(extensionSource.includes('this._pets.import(path);this._rebuildCats?.()'));
+assert(extensionSource.includes('this._rebuildCats=null;this._pets=null;'));
+console.log('PASS: flat Character menu source contract and import refresh; physical Shell interaction pending');
