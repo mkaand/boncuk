@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0-alpha.2
+
+- macOS: persistent validated preferences, session-local display selection and edge/center positioning, smoothstep pose transitions, version in menu. Add self-tests for preferences and blend endpoints. Physical GUI acceptance unavailable.
+- GNOME/X11: show common version in control menu; GNOME suspends with no monitor. Windows native rebuilt at the common version; no behavior changes.
+- Alpha.1 first synchronized PR CI 6/6 PASS. Signing/notarization and Linux refinement physical acceptance remain open.
+
 ## 0.5.0-alpha.1
 
 - Start synchronized Windows, Linux and macOS preview versions at owner direction. Every required platform CI job must pass before creating the common immutable tag.
