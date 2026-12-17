@@ -22,3 +22,9 @@ Project direction and future signing approval: repository owner mkaand. ChatGPT 
 Boncuk runtime does not transmit user data; preferences remain local. See the repository README for asset rights and upstream attribution.
 
 Microsoft reference: https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation .
+
+## Sprint 12 mandatory acceptance (owner decision 2026-12-17)
+
+No unsigned Windows EXE may be called the stable v1.0 release. Require a publicly trusted Authenticode signature, verified publisher, RFC 3161 timestamp, final signed-file SHA-256, and official GitHub Release provenance. Check the exact downloaded signed artifact on a normally configured Windows machine, with SmartScreen and download provenance intact. Record SmartScreen acceptance separately from signature validity; if warning persists, investigate reputation or approved Store distribution, do not claim PASS or bypass security. Store installation is an additional channel to evaluate, not a substitute for trusted signing of the standalone EXE. Provider enrollment, certificate expense and Store account registration require separate owner approval. No credentials in Git. No provider has been approved yet.
+
+Microsoft states that OV/EV signatures do not guarantee instant reputation; Store-distributed apps avoid SmartScreen download warnings. https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation
