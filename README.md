@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.4.0--alpha.4-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.5.0--alpha.1-orange)](VERSION)
 [![Windows CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -105,3 +105,7 @@ For GNOME 46 Wayland, see the experimental [native GNOME extension](docs/LINUX_G
 GNOME Shell 46 / Wayland physical acceptance OP-009: 5/5 PASS for alpha.2. Alpha.3 adds deadline scheduling, activity/display/position controls and a single-command offline installer. See [Linux GNOME preview](docs/LINUX_GNOME_PREVIEW.md).
 
 Alpha.4 GNOME candidate adds bounded alpha-correct pose transitions, local persistent preferences and lock/greeter suspension. Direct drag remains deferred; overlay stays non-interactive.
+
+## Unified platform previews
+
+Windows, Linux X11, GNOME Wayland and [macOS](docs/MACOS_PREVIEW.md) now share the canonical version and a single CI tag gate. macOS universal native build/self-test is automated; the owner has no Mac, so physical acceptance is NOT TESTED. An unchanged platform is rebuilt with the shared version, not claimed feature-complete.

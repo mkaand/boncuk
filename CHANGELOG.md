@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0-alpha.1
+
+- Start synchronized Windows, Linux and macOS preview versions at owner direction. Every required platform CI job must pass before creating the common immutable tag.
+- Add separate native AppKit Boncuk app with all eight portable animation states, shared gait/timing/activity policy, menu bar controls and click-through overlay. Build arm64 and x86_64 universal app, ad-hoc sign, validate assets and execute native runner self-test. Physical Mac testing unavailable, not claimed; no notarization.
+- Rebuild Windows and Linux at the common version. Existing Windows and Linux runtime behavior unchanged from prior candidate; GNOME alpha.3/4 physical refinements still pending.
+
 ## 0.4.0-alpha.4
 
 - Add 180/300 ms smoothstep alpha-correct pose transitions with bounded reusable upload buffers, freezing behavior and stride during transitions.

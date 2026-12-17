@@ -352,8 +352,34 @@ jobs:
           path: ${{ runner.temp }}/gnome-package/
           if-no-files-found: error
 
+  macos-preview:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build universal AppKit preview and verify native self-test
+        run: |
+          set -euo pipefail
+          python -m pip install -r tools/requirements.txt
+          python tools/export_boncuk_runtime.py "$RUNNER_TEMP/macos-runtime" --extended
+          python tools/export_boncuk_gnome.py "$RUNNER_TEMP/macos-runtime" "$RUNNER_TEMP/macos-frames"
+          bash preview/macos/build.sh "$RUNNER_TEMP/macos-frames" "$RUNNER_TEMP/macos-package"
+          printf 'sourceCommit=%s\nrunId=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/macos-package/build-info.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Boncuk-macOS-universal-preview
+          path: |
+            ${{ runner.temp }}/macos-package/*.zip
+            ${{ runner.temp }}/macos-package/VERSION
+            ${{ runner.temp }}/macos-package/SHA256SUMS.txt
+            ${{ runner.temp }}/macos-package/build-info.txt
+          if-no-files-found: error
+
   tag-alpha:
-    needs: [windows-preview, shared-runtime, windows-shared-host, linux-x11-preview, linux-gnome-preview]
+    needs: [windows-preview, shared-runtime, windows-shared-host, linux-x11-preview, linux-gnome-preview, macos-preview]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
