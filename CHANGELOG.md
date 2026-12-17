@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0-alpha.4
+
+- Add 180/300 ms smoothstep alpha-correct pose transitions with bounded reusable upload buffers, freezing behavior and stride during transitions.
+- Persist validated size, activity, pause and hide settings locally; reset from the panel. Display indices remain session-local. Suspend animation on lock/greeter and resume without elapsed-time catch-up.
+- Keep overlay click-through; defer direct drag rather than intercept desktop input. No Windows or X11 runtime changes. Pure blend/preferences tests do not prove live Shell behavior; physical acceptance pending.
+
 ## 0.4.0-alpha.3
 
 - Record OP-009 5/5 physical acceptance of alpha.2 on Zorin GNOME Shell 46.0 Wayland.

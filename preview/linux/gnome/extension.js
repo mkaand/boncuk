@@ -9,16 +9,36 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Engine} from './engine.js';
+import {blend} from './pixels.js';
+import {preferences} from './preferences.js';
 
 export default class Boncuk extends Extension {
     enable() {
         try {
             this._timer=0; this._signals=[]; this._images=new Map();
-            this._hidden=false; this._paused=false; this._size=100; this._monitor=null;
+            this._monitor=null; this._transition=null; this._visibleFrame=null; this._lastState=null;
+            this._config=Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(),'boncuk-gnome.json']));
+            let saved={};
+            try{
+                if(this._config.query_exists(null)){
+                    const info=this._config.query_info('standard::size',Gio.FileQueryInfoFlags.NONE,null);
+                    if(info.get_size()<=4096){
+                        const [ok,contents]=this._config.load_contents(null);
+                        if(ok && contents.length<=4096)saved=JSON.parse(new TextDecoder().decode(contents));
+                    }
+                }
+            }catch(e){console.warn('Boncuk settings ignored: '+e.message);}
+            this._prefs=preferences(saved);
+            this._hidden=this._prefs.hidden; this._paused=this._prefs.paused; this._size=this._prefs.size;
+            this._blendBuffer=new Uint8Array(240*176*4);
+            this._blendImage=new Clutter.Image();
             const [ok,bytes]=GLib.file_get_contents(GLib.build_filenamev([this.path,'frames.json']));
             if (!ok) throw new Error('Missing frame manifest');
             const data=JSON.parse(new TextDecoder().decode(bytes));
             this._engine=new Engine(data);
+            this._engine.setActivity(this._prefs.activity);
+            this._engine.setMode('Auto');
+            this._policy=data.behavior;
             // Decode once before starting animation; no file IO on each tick.
             for (const [clip,animation] of Object.entries(data.animations)) {
                 const frames=animation.frames.map(f=>{
@@ -28,7 +48,9 @@ export default class Boncuk extends Extension {
                     const image=new Clutter.Image();
                     if (!image.set_data(pix.get_pixels(),Cogl.PixelFormat.RGBA_8888,240,176,pix.get_rowstride()))
                         throw new Error('Texture upload failed');
-                    return image;
+                    const rgba=new Uint8Array(240*176*4), raw=pix.get_pixels();
+                    for(let y=0;y<176;y++)rgba.set(raw.subarray(y*pix.get_rowstride(),y*pix.get_rowstride()+960),y*960);
+                    return {image,rgba};
                 });
                 this._images.set(clip,frames);
             }
@@ -49,11 +71,11 @@ export default class Boncuk extends Extension {
             const sizes=new PopupMenu.PopupSubMenuMenuItem('Size');
             menu.addMenuItem(sizes);
             for (const size of [75,100,125,150])
-                sizes.menu.addAction(size+'%',()=>{this._size=size;this._refresh();});
+                sizes.menu.addAction(size+'%',()=>{this._size=size;this._save();this._refresh();});
             const activity=new PopupMenu.PopupSubMenuMenuItem('Activity');
             menu.addMenuItem(activity);
             for(const level of ['Calm','Normal','Active'])
-                activity.menu.addAction(level,()=>this._engine.setActivity(level));
+                activity.menu.addAction(level,()=>{this._engine.setActivity(level);this._save();});
             const display=new PopupMenu.PopupSubMenuMenuItem('Display');
             menu.addMenuItem(display);
             const rebuildDisplays=()=>{
@@ -71,18 +93,30 @@ export default class Boncuk extends Extension {
                     this._x=a.x+Math.max(0,a.width-180*this._size/100)*fraction;
                     this._refresh();
                 });
-            const pause=new PopupMenu.PopupSwitchMenuItem('Pause',false);
-            pause.connect('toggled',(_,v)=>{this._paused=v;this._refresh();});
+            const pause=new PopupMenu.PopupSwitchMenuItem('Pause',this._paused);
+            pause.connect('toggled',(_,v)=>{this._paused=v;this._save();this._refresh();});
             menu.addMenuItem(pause);
-            const hide=new PopupMenu.PopupSwitchMenuItem('Hide',false);
-            hide.connect('toggled',(_,v)=>{this._hidden=v;this._refresh();});
+            const hide=new PopupMenu.PopupSwitchMenuItem('Hide',this._hidden);
+            hide.connect('toggled',(_,v)=>{this._hidden=v;this._save();this._refresh();});
             menu.addMenuItem(hide);
             this._signals.push([Main.layoutManager,Main.layoutManager.connect('monitors-changed',()=>this._refresh())]);
             this._signals.push([global.display,global.display.connect('workareas-changed',()=>this._refresh())]);
             this._signals.push([Main.overview,Main.overview.connect('showing',()=>this._refresh())]);
             this._signals.push([Main.overview,Main.overview.connect('hidden',()=>this._refresh())]);
+            this._signals.push([Main.sessionMode,Main.sessionMode.connect('updated',()=>this._refresh())]);
+            menu.addAction('Reset preferences',()=>{
+                this._size=100;this._engine.setActivity('Normal');this._paused=false;this._hidden=false;
+                pause.setToggleState(false);hide.setToggleState(false);
+                this._save();this._refresh();
+            });
             this._refresh();
         } catch(e) { this.disable(); throw e; }
+    }
+    _save() {
+        try{
+            const value=preferences({size:this._size,activity:this._engine.activity,paused:this._paused,hidden:this._hidden});
+            this._config.replace_contents(new TextEncoder().encode(JSON.stringify(value)+'\n'),null,false,Gio.FileCreateFlags.PRIVATE,null);
+        }catch(e){console.warn('Boncuk settings not saved: '+e.message);}
     }
     _area() {
         const monitors=Main.layoutManager.monitors;
@@ -102,9 +136,31 @@ export default class Boncuk extends Extension {
         else if(this._x<=a.x){this._x=a.x;this._engine.direction=1;}
     }
     _draw() {
-        const f=this._engine.frame(), key=f.clip+':'+f.index;
-        if(key!==this._lastFrame) {
-            this._actor.set_content(this._images.get(f.clip)[f.index]); this._lastFrame=key;
+        const f=this._engine.frame(), key=f.clip+':'+f.index, state=this._engine.state;
+        const target=this._images.get(f.clip)[f.index];
+        if(this._lastState!==state){
+            if(this._visibleFrame && !this._paused && !this._hidden){
+                const p=this._policy.transition;
+                const duration=(this._lastState==='Walk'&&state==='Seated'||this._lastState==='Seated'&&state==='Walk')?p.walk_seated_ms:p.default_ms;
+                this._transition={source:new Uint8Array(this._visibleFrame),target,duration,elapsed:0};
+            }
+            this._lastState=state;
+        }
+        if(this._transition){
+            const t=this._transition;
+            if(t.elapsed>=t.duration || this._paused){
+                this._transition=null;
+            }else{
+                blend(t.source,t.target.rgba,t.elapsed/t.duration,this._blendBuffer);
+                if(!this._blendImage.set_data(this._blendBuffer,Cogl.PixelFormat.RGBA_8888,240,176,960))
+                    throw new Error('Transition upload failed');
+                this._actor.set_content(this._blendImage);
+                this._visibleFrame=this._blendBuffer;this._lastFrame=null;
+                this._place();return;
+            }
+        }
+        if(key!==this._lastFrame){
+            this._actor.set_content(target.image);this._visibleFrame=target.rgba;this._lastFrame=key;
         }
         this._place();
     }
@@ -114,20 +170,23 @@ export default class Boncuk extends Extension {
     _refresh() {
         this._stop();
         if(!this._actor)return;
-        const visible=!this._hidden&&!Main.overview.visible;
+        const visible=!this._hidden&&!Main.overview.visible&&!Main.sessionMode.isLocked&&!Main.sessionMode.isGreeter;
         this._actor.visible=visible;
-        if(!visible)return;
+        if(!visible){this._transition=null;this._visibleFrame=null;this._lastState=null;this._lastFrame=null;return;}
         this._draw();
         if(this._paused)return;
         this._last=GLib.get_monotonic_time();
         this._schedule();
     }
     _schedule() {
-        this._timer=GLib.timeout_add(GLib.PRIORITY_DEFAULT,this._engine.nextDelay(),()=>{
+        const wait=this._transition?Math.max(1,Math.ceil(Math.min(30,this._transition.duration-this._transition.elapsed))):this._engine.nextDelay();
+        this._timer=GLib.timeout_add(GLib.PRIORITY_DEFAULT,wait,()=>{
             this._timer=0;
             try{
                 const now=GLib.get_monotonic_time();
-                this._engine.advance((now-this._last)/1000,()=>this._step());
+                const dt=(now-this._last)/1000;
+                if(this._transition)this._transition.elapsed+=Math.min(dt,100);
+                else this._engine.advance(dt,()=>this._step());
                 this._last=now;this._draw();
                 this._schedule();
                 return GLib.SOURCE_REMOVE;
@@ -141,5 +200,6 @@ export default class Boncuk extends Extension {
         if(this._actor){Main.layoutManager.removeChrome(this._actor);this._actor.destroy();this._actor=null;}
         if(this._indicator){this._indicator.destroy();this._indicator=null;}
         this._images?.clear();this._images=null;this._engine=null;this._lastFrame=null;this._x=null;
+        this._blendImage=null;this._blendBuffer=null;this._transition=null;this._visibleFrame=null;this._config=null;this._lastState=null;
     }
 }
