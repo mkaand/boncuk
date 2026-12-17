@@ -23,14 +23,14 @@ class ExtendedRuntimeTest(unittest.TestCase):
         self.assertEqual(validate(self.root), 3)
         self.assertEqual(validate_extended(self.root), 9)
         self.assertEqual(len(self.data["states"]), 8)
-        self.assertEqual(sum(len(c["frames"]) for c in self.data["animations"].values()), 106)
+        self.assertEqual(sum(len(c["frames"]) for c in self.data["animations"].values()), 110)
         for name,base in [("loaf-idle","loaf"),("sleeping-idle","sleep"),("stretch","stretch"),("belly","belly"),("groom","groom"),("box","box")]:
             clip = self.data["animations"][name]
             with Image.open(self.root / clip["path"]) as atlas:
                 for i,f in enumerate(clip["frames"]):
                     derived = base in ("stretch","belly")
-                    if base == "sleep":
-                        with Image.open(SOURCE / f"rest/sleep-{i//2:02d}.png") as a, Image.open(SOURCE / f"rest/sleep-{(i//2+1)%4:02d}.png") as b:
+                    if base in ("sleep","groom"):
+                        with Image.open(SOURCE / f"rest/{base}-{i//2:02d}.png") as a, Image.open(SOURCE / f"rest/{base}-{(i//2+1)%4:02d}.png") as b:
                             expected = a.convert("RGBA") if i%2 == 0 else Image.blend(a.convert("RGBA").convert("RGBa"),b.convert("RGBA").convert("RGBa"),.5).convert("RGBA")
                             self.assertEqual(atlas.crop(f["rect"]).tobytes(),expected.tobytes())
                         continue
@@ -54,7 +54,7 @@ class ExtendedRuntimeTest(unittest.TestCase):
             "sleeping-idle":[(224,0),(225,1),(449,1),(450,2),(1799,7),(1800,0)],
             "stretch":[(89,0),(90,1),(900,10),(1799,19),(1800,0),(1950,0),(60000,0)],
             "belly":[(74,0),(75,1),(750,10),(1499,19),(1500,0)],
-            "groom":[(499,0),(500,1),(1150,2),(1750,3),(2200,0)],
+            "groom":[(399,0),(400,1),(499,1),(500,2),(1049,2),(1050,3),(1150,4),(1650,5),(1750,6),(2100,7),(2199,7),(2200,0)],
             "box":[(4799,0),(4800,1),(5000,0)]
         }.items():
             for elapsed,index in checks:
