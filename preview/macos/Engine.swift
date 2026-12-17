@@ -99,7 +99,8 @@ final class Engine {
     }
     var clip: Clip {
         let names = data.states[state]!
-        return data.animations[names.count == 2 && direction == -1 ? 1 : 0]]!
+        let name = names[names.count == 2 && direction == -1 ? 1 : 0]
+        return data.animations[name]!
     }
     var frame: Frame {
         let frames = clip.frames
