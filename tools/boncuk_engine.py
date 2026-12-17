@@ -44,6 +44,7 @@ class Engine:
         self.policy = data["behavior"]
         self.random = random.Random(seed)
         self.mode = "Auto"
+        self.last_nonseated = None
         self.activity = "Normal"
         self.direction = 1
         self.state = "Walk"
@@ -62,6 +63,8 @@ class Engine:
         self.walk_index = 0
         self.carry = 0.0
         self.interaction = False
+        if self.mode == "Auto" and state != "Seated":
+            self.last_nonseated = state
         if self.mode == "Manual":
             self.duration = math.inf
         elif self.mode == "Demo":
@@ -69,6 +72,9 @@ class Engine:
         else:
             lo, hi = self.policy["auto_duration_seconds"][state]
             self.duration = self.random.randint(lo, hi) * 1000 * self.policy["activity_multipliers"][state][self.activity]
+            cycle = self.policy["auto_cycle_align_ms"].get(state)
+            if cycle:
+                self.duration = math.ceil(self.duration / cycle) * cycle
         if previous != state:
             self.transition_id += 1
             self.transition_elapsed = 0.0
@@ -82,6 +88,7 @@ class Engine:
         if mode not in ("Auto","Demo"):
             raise ValueError("invalid mode")
         self.mode = mode
+        self.last_nonseated = None
         self._enter("Walk", snap)
 
     def select(self, state, snap=False):
@@ -115,6 +122,8 @@ class Engine:
             order = self.policy["demo_order"]
             return order[(order.index(self.state)+1)%len(order)]
         weights = self.policy["auto_next_weights"][self.state]
+        if self.state == "Seated" and self.policy["avoid_repeat_after_seated"]:
+            weights = {s:w for s,w in weights.items() if s != self.last_nonseated}
         if len(weights) == 1:
             return next(iter(weights))
         choice = self.random.randrange(sum(weights.values()))
