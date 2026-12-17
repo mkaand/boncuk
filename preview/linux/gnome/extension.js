@@ -11,6 +11,8 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Engine} from './engine.js';
 import {blend} from './pixels.js';
 import {preferences} from './preferences.js';
+import {PetLibrary} from './customPet.js';
+import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 
 export default class Boncuk extends Extension {
     enable() {
@@ -39,10 +41,12 @@ export default class Boncuk extends Extension {
             this._engine.setActivity(this._prefs.activity);
             this._engine.setMode('Auto');
             this._policy=data.behavior;
+            this._pets=new PetLibrary(this.path);
+            const custom=this._pets.current();this._activeCat=custom?.id??'boncuk';
             // Decode once before starting animation; no file IO on each tick.
             for (const [clip,animation] of Object.entries(data.animations)) {
-                const frames=animation.frames.map(f=>{
-                    const pix=GdkPixbuf.Pixbuf.new_from_file(GLib.build_filenamev([this.path,f.file]));
+                const frames=animation.frames.map((f,i)=>{
+                    const pix=custom?custom.frames.get(clip)[i]:GdkPixbuf.Pixbuf.new_from_file(GLib.build_filenamev([this.path,f.file]));
                     if (pix.get_width()!==240 || pix.get_height()!==176 || !pix.get_has_alpha())
                         throw new Error('Invalid frame');
                     const image=new Clutter.Image();
@@ -72,6 +76,18 @@ export default class Boncuk extends Extension {
             menu.addAction('Demo',()=>{this._engine.setMode('Demo');this._refresh();});
             const poses=new PopupMenu.PopupSubMenuMenuItem('Animation');
             menu.addMenuItem(poses);
+            const characters=new PopupMenu.PopupSubMenuMenuItem('Character (next enable)');
+            menu.addMenuItem(characters);
+            characters.menu.addAction('Default Cat: Boncuk',()=>this._chooseCat('boncuk'));
+            const customs=new PopupMenu.PopupSubMenuMenuItem('Custom');
+            characters.menu.addMenuItem(customs);
+            const rebuildCats=()=>{
+                customs.menu.removeAll();
+                customs.menu.addAction('Import cat ZIP...',()=>this._importCat());
+                try{for(const id of this._pets.list())customs.menu.addAction((id===this._activeCat?'✓ ':'')+id.slice(0,16),()=>this._chooseCat(id));}
+                catch(e){Main.notify('Boncuk',e.message);}
+            };
+            rebuildCats();customs.menu.connect('open-state-changed',(_,open)=>{if(open)rebuildCats();});
             for (const state of Object.keys(data.states))
                 poses.menu.addAction(state,()=>{this._engine.select(state);this._refresh();});
             const sizes=new PopupMenu.PopupSubMenuMenuItem('Size');
@@ -117,6 +133,27 @@ export default class Boncuk extends Extension {
             });
             this._refresh();
         } catch(e) { this.disable(); throw e; }
+    }
+    _chooseCat(id){
+        try{this._pets.select(id);Main.notify('Boncuk','Selection saved. Disable and enable Boncuk to apply it.');}
+        catch(e){Main.notify('Boncuk',e.message);}
+    }
+    _importCat(){
+        if(this._catDialog)return;
+        const dialog=new ModalDialog.ModalDialog();
+        this._catDialog=dialog;
+        dialog.contentLayout.add_child(new St.Label({text:'Enter the absolute path to a prepared cat ZIP.'}));
+        const entry=new St.Entry({hint_text:'/home/user/MyCat.zip',can_focus:true});
+        dialog.contentLayout.add_child(entry);
+        dialog.setButtons([{label:'Cancel',action:()=>dialog.close(),key:Clutter.KEY_Escape},
+            {label:'Import',default:true,action:()=>{
+                const path=entry.get_text().trim();dialog.close();
+                try{if(!GLib.path_is_absolute(path))throw Error('Use an absolute path');
+                    this._pets.import(path);Main.notify('Boncuk','Cat imported. Select it in Custom for next enable.');
+                }catch(e){Main.notify('Boncuk',e.message);}
+            }}]);
+        dialog.connect('closed',()=>{if(this._catDialog===dialog)this._catDialog=null;dialog.destroy();});
+        dialog.open();entry.grab_key_focus();
     }
     _save() {
         try{
@@ -201,6 +238,8 @@ export default class Boncuk extends Extension {
     }
     disable() {
         this._stop();
+        if(this._catDialog){this._catDialog.destroy();this._catDialog=null;}
+        this._pets=null;
         for(const [obj,id] of this._signals??[])obj.disconnect(id);
         this._signals=[];
         if(this._actor){Main.layoutManager.removeChrome(this._actor);this._actor.destroy();this._actor=null;}

@@ -7,3 +7,7 @@ The app is separate from the original DeskLoaf/Yoko app. It reuses the verified 
 ## Synchronized development
 
 Windows WPF, Linux X11, GNOME Wayland and macOS build from the same commit and canonical VERSION. The immutable alpha tag is created only after every required CI job passes. An unchanged platform is rebuilt/versioned, not falsely described as receiving feature parity. No automatic update installation on user devices is implied. Platform-specific limitations and physical acceptance remain separate.
+
+## Native character parity candidate
+
+Default Cat: Boncuk remains embedded. Custom imports a prepared portable v1 cat ZIP, validates exact built-in geometry/timing and atlas hashes, and persists selection without network access. Native GNOME accepts a local absolute ZIP path and applies selection after an explicit disable/enable; native macOS uses a file picker and applies after quit/relaunch. X11 launcher enables its local character library. No automatic restart, new runtime dependency, photo generation or OS security bypass. Invalid/missing selection falls back to Boncuk. Platform-specific drag, startup, diagnostics, fullscreen and physical GUI acceptance remain separate; do not claim complete parity yet.

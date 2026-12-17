@@ -376,6 +376,10 @@ jobs:
           python tools/export_boncuk_runtime.py "$RUNNER_TEMP/gnome-runtime" --extended
           dir="$RUNNER_TEMP/boncuk@mkaand.github.io"
           python tools/export_boncuk_gnome.py "$RUNNER_TEMP/gnome-runtime" "$dir"
+          sudo apt-get update
+          sudo apt-get install -y gjs gir1.2-gdkpixbuf-2.0
+          python tools/prepare_native_pet_smoke.py "$RUNNER_TEMP/gnome-runtime" "$RUNNER_TEMP/gnome-pet-fixtures"
+          gjs -m tools/test_native_pet_gnome.js "$dir" "$RUNNER_TEMP/gnome-pet-fixtures"
           node --experimental-default-type=module --check "$dir/extension.js"
           node --experimental-default-type=module tools/test_boncuk_gnome.mjs "$dir"
           mkdir "$RUNNER_TEMP/gnome-package"
@@ -405,6 +409,12 @@ jobs:
           python tools/export_boncuk_runtime.py "$RUNNER_TEMP/macos-runtime" --extended
           python tools/export_boncuk_gnome.py "$RUNNER_TEMP/macos-runtime" "$RUNNER_TEMP/macos-frames"
           bash preview/macos/build.sh "$RUNNER_TEMP/macos-frames" "$RUNNER_TEMP/macos-package"
+          python tools/prepare_native_pet_smoke.py "$RUNNER_TEMP/macos-runtime" "$RUNNER_TEMP/macos-pet-fixtures"
+          exe="$RUNNER_TEMP/macos-package/Boncuk.app/Contents/MacOS/Boncuk"
+          "$exe" --validate-pet "$RUNNER_TEMP/macos-pet-fixtures/valid.zip"
+          for kind in traversal tampered missing; do
+            if "$exe" --validate-pet "$RUNNER_TEMP/macos-pet-fixtures/$kind.zip"; then echo "Invalid package accepted: $kind"; exit 1; fi
+          done
           printf 'sourceCommit=%s\nrunId=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/macos-package/build-info.txt"
       - uses: actions/upload-artifact@v4
         with:

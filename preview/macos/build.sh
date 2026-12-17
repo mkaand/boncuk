@@ -14,6 +14,7 @@ app="$out/Boncuk.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/runtime"
 cp "$frames/frames.json" "$app/Contents/Resources/runtime/"
 ditto "$frames/frames" "$app/Contents/Resources/runtime/frames"
+ditto "$frames/contract" "$app/Contents/Resources/runtime/contract"
 cp "$repo/LICENSE" "$repo/LICENSE-ASSETS.md" "$repo/VERSION" "$app/Contents/Resources/"
 version="$(tr -d '\r\n' < "$repo/VERSION")"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
@@ -40,8 +41,9 @@ plutil -lint "$app/Contents/Info.plist"
 scratch="$(mktemp -d)"
 trap 'rm -rf -- "$scratch"' EXIT
 for arch in arm64 x86_64; do
-    swiftc -O -target "$arch-apple-macosx13.0" \
-        "$repo/preview/macos/Engine.swift" "$repo/preview/macos/main.swift" -o "$scratch/Boncuk-$arch"
+    clang -arch "$arch" -mmacosx-version-min=13.0 -O2 -c "$repo/preview/macos/ZipInflate.c" -o "$scratch/ZipInflate-$arch.o"
+    swiftc -O -target "$arch-apple-macosx13.0" -import-objc-header "$repo/preview/macos/ZipInflate.h" \
+        "$repo/preview/macos/Engine.swift" "$repo/preview/macos/CustomPet.swift" "$repo/preview/macos/main.swift" "$scratch/ZipInflate-$arch.o" -lz -o "$scratch/Boncuk-$arch"
 done
 lipo -create "$scratch/Boncuk-arm64" "$scratch/Boncuk-x86_64" -output "$app/Contents/MacOS/Boncuk"
 lipo "$app/Contents/MacOS/Boncuk" -verify_arch arm64 x86_64

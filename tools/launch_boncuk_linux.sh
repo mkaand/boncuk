@@ -10,4 +10,4 @@ if [[ ! -x "$root/.venv/bin/python" ]]; then
   echo "Prepare the local virtual environment using README.md first." >&2
   exit 1
 fi
-exec "$root/.venv/bin/python" "$root/boncuk_qt_host.py" "$root/runtime"
+exec "$root/.venv/bin/python" "$root/boncuk_qt_host.py" "$root/runtime" --pet-library "${XDG_DATA_HOME:-$HOME/.local/share}/boncuk/characters-x11"
