@@ -241,7 +241,7 @@ do {
     let manifest = try Manifest.load(root)
     let images = try loadImages(manifest,root:root)
     if CommandLine.arguments.contains("--self-test") {
-        try verify(images.count == 90)
+        try verify(images.count == 106)
         let e = Engine(manifest,rng:{0.5})
         e.select("Walk"); var steps = 0
         for _ in 0..<24 { e.advance(30) { steps += 1 } }
@@ -249,6 +249,16 @@ do {
         e.direction = -1; try verify(e.frame.file.hasPrefix("frames/walk-left-"))
         e.select("Sleep"); e.advance(450) {}
         try verify(e.frame.file == "frames/sleeping-idle-02.png")
+        e.select("Stretch")
+        try verify(e.nextDelay == 90)
+        for _ in 0..<10 { e.advance(90) {} }
+        try verify(e.frame.file == "frames/stretch-10.png")
+        for _ in 0..<10 { e.advance(90) {} }
+        try verify(e.frame.file == "frames/stretch-00.png")
+        e.select("Belly")
+        try verify(e.nextDelay == 75)
+        for _ in 0..<20 { e.advance(75) {} }
+        try verify(e.frame.file == "frames/belly-00.png")
         e.setMode("Demo"); var seen = Set<String>()
         for _ in 0..<3000 { seen.insert(e.state); e.advance(30) {} }
         try verify(seen.count == 8)

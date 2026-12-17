@@ -15,8 +15,8 @@ STATES = ("Walk", "Seated", "Loaf", "Sleep", "Stretch", "Belly", "Groom", "Box")
 EXTRA = {
     "loaf-idle": ("loaf", [4800, 200], "loop"),
     "sleeping-idle": ("sleep", [225]*8, "loop"),
-    "stretch": ("stretch", [150]*12, "once-hold-first"),
-    "belly": ("belly", [125]*12, "loop"),
+    "stretch": ("stretch", [90]*20, "once-hold-first"),
+    "belly": ("belly", [75]*20, "loop"),
     "groom": ("groom", [500,650,600,450], "loop"),
     "box": ("box", [4800,200], "loop"),
 }
@@ -85,8 +85,9 @@ def motion(source, name):
     else:
         g1,g2,g3 = (field(*p) for p in [(83,92,24,30),(128,100,23,25),(114,135,52,30)])
     frames = [source]
-    for i in range(1,12):
-        phase = 2*math.pi*i/12
+    count = len(EXTRA[name][1])
+    for i in range(1,count):
+        phase = 2*math.pi*i/count
         a,s = (1-math.cos(phase))/2, math.sin(phase)
         dest = []
         for y in range(h):
@@ -132,6 +133,8 @@ def export_extended(output, images):
             images[f"rest/{base}-{i:02d}.png"] for i in range(4 if base == "sleep" else len(durations))]
         if base == "sleep":
             frames = sleep_frames(frames)
+        if len(frames) != len(durations):
+            raise ValueError("motion frame count mismatch")
         w,h = SIZE
         columns = min(6,len(frames))
         atlas = Image.new("RGBA",(columns*w,((len(frames)+columns-1)//columns)*h))

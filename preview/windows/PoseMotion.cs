@@ -6,9 +6,9 @@ namespace Boncuk {
     // Local inverse raster deformation of the original approved character art.
     // Generated once at load; no network, external files or per-tick allocations.
     internal static class PoseMotion {
-        internal const int Count = 12;
-        internal const int StretchFrameMs = 150;
-        internal const int BellyFrameMs = 125;
+        internal const int Count = 20;
+        internal const int StretchFrameMs = 90;
+        internal const int BellyFrameMs = 75;
 
         internal static int Index(PetState state, double elapsed) {
             if (state == PetState.Stretch) {
@@ -103,10 +103,10 @@ namespace Boncuk {
         }
 
         internal static bool SelfTest() {
-            if (Index(PetState.Stretch,0) != 0 || Index(PetState.Stretch,900) != 6 ||
-                Index(PetState.Stretch,1799) != 11 || Index(PetState.Stretch,1800) != 0 ||
+            if (Index(PetState.Stretch,0) != 0 || Index(PetState.Stretch,900) != 10 ||
+                Index(PetState.Stretch,1799) != 19 || Index(PetState.Stretch,1800) != 0 ||
                 Index(PetState.Stretch,60000) != 0 ||
-                Index(PetState.Belly,1499) != 11 || Index(PetState.Belly,1500) != 0) return false;
+                Index(PetState.Belly,1499) != 19 || Index(PetState.Belly,1500) != 0) return false;
             for (int t=0;t<6000;t+=17)
                 if (Index(PetState.Stretch,t) < 0 || Index(PetState.Stretch,t) >= Count ||
                     Index(PetState.Belly,t) < 0 || Index(PetState.Belly,t) >= Count) return false;

@@ -12,7 +12,7 @@ let count=0;
 for(const animation of Object.values(data.animations)) for(const f of animation.frames){
     assert(fs.existsSync(path.join(root,f.file)));count++;
 }
-assert.equal(count,90);
+assert.equal(count,106);
 e.select('Walk');
 let steps=0;
 for(let i=0;i<24;i++)e.advance(30,()=>steps++);
@@ -41,6 +41,16 @@ assert.equal(e.nextDelay(),800);
 e.advance(800,()=>{});
 assert.equal(e.frame().index,1);
 assert.equal(e.nextDelay(),200);
+e.select('Stretch');
+assert.equal(e.nextDelay(),90);
+for(let i=0;i<10;i++)e.advance(90,()=>{throw Error('unexpected stride');});
+assert.equal(e.frame().index,10);
+for(let i=0;i<10;i++)e.advance(90,()=>{});
+assert.equal(e.frame().index,0);
+e.select('Belly');
+assert.equal(e.nextDelay(),75);
+for(let i=0;i<20;i++)e.advance(75,()=>{});
+assert.equal(e.frame().index,0);
 e.setActivity('Calm'); e.setMode('Auto'); assert.equal(e.duration,5850);
 e.setActivity('Active'); assert.equal(e.duration,5850);
 e.setMode('Auto'); assert.equal(e.duration,13500);

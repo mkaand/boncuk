@@ -9,7 +9,7 @@ from PIL import Image, ImageOps
 
 class Renderer:
     def __init__(self, engine, directory, frame_limit=16, atlas_limit=2):
-        if type(frame_limit) is not int or not 1 <= frame_limit <= 90:
+        if type(frame_limit) is not int or not 1 <= frame_limit <= 106:
             raise ValueError("invalid frame cache limit")
         if type(atlas_limit) is not int or not 1 <= atlas_limit <= 9:
             raise ValueError("invalid atlas cache limit")

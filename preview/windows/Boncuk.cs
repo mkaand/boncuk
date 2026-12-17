@@ -455,8 +455,8 @@ namespace Boncuk {
                 double phase = Elapsed % 5000;
                 next = (phase < 4800 ? 4800 : 5000) - phase;
             } else if (State == PetState.Sleep) next = 225 - Elapsed % 225;
-            else if (State == PetState.Stretch && Elapsed < 1800) next = 150 - Elapsed % 150;
-            else if (State == PetState.Belly) next = 125 - Elapsed % 125;
+            else if (State == PetState.Stretch && Elapsed < PoseMotion.Count * PoseMotion.StretchFrameMs) next = PoseMotion.StretchFrameMs - Elapsed % PoseMotion.StretchFrameMs;
+            else if (State == PetState.Belly) next = PoseMotion.BellyFrameMs - Elapsed % PoseMotion.BellyFrameMs;
             else if (State == PetState.Groom) {
                 double phase = Elapsed % 2200;
                 next = (phase < 500 ? 500 : phase < 1150 ? 1150 : phase < 1750 ? 1750 : 2200) - phase;
@@ -478,7 +478,15 @@ namespace Boncuk {
             if (b.NextRestMs() != 50) return false;
             b.Advance(50,false);
             if (b.NextRestMs() != 200 || b.RestIndex() != 1) return false;
-            b.Select(PetState.Stretch); b.Advance(1800,false);
+            b.Select(PetState.Belly);
+            if (b.NextRestMs() != PoseMotion.BellyFrameMs) return false;
+            b.Advance(75,false);
+            if (b.RestIndex() != 1 || b.NextRestMs() != 75) return false;
+            b.Select(PetState.Stretch);
+            if (b.NextRestMs() != PoseMotion.StretchFrameMs) return false;
+            b.Advance(90,false);
+            if (b.RestIndex() != 1 || b.NextRestMs() != 90) return false;
+            b.Advance(1710,false);
             return b.NextRestMs() == 1000 && b.RestIndex() == 0;
         }
         internal int RestIndex() {
@@ -512,10 +520,10 @@ namespace Boncuk {
             }
             if (a.State != PetState.Walk) return false;
             a.Select(PetState.Stretch);
-            if (a.Advance(900, true) || a.RestIndex() != 6) return false;
+            if (a.Advance(900, true) || a.RestIndex() != 10) return false;
             if (a.Advance(900, true) || a.RestIndex() != 0) return false;
             a.Select(PetState.Belly);
-            if (a.Advance(625, true) || a.RestIndex() != 5) return false;
+            if (a.Advance(750, true) || a.RestIndex() != 10) return false;
             a.Select(PetState.Groom);
             if (a.RestIndex() != 0 || a.Advance(500, true) || a.RestIndex() != 1 ||
                 a.Advance(650, true) || a.RestIndex() != 2 || a.Advance(600, true) || a.RestIndex() != 3 ||
