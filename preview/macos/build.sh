@@ -43,7 +43,8 @@ for arch in arm64 x86_64; do
         "$repo/preview/macos/Engine.swift" "$repo/preview/macos/main.swift" -o "$scratch/Boncuk-$arch"
 done
 lipo -create "$scratch/Boncuk-arm64" "$scratch/Boncuk-x86_64" -output "$app/Contents/MacOS/Boncuk"
-lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/Boncuk"
+lipo "$app/Contents/MacOS/Boncuk" -verify_arch arm64 x86_64
+lipo -archs "$app/Contents/MacOS/Boncuk"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 "$app/Contents/MacOS/Boncuk" --self-test
