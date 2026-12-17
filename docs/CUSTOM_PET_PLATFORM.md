@@ -1,0 +1,9 @@
+# Custom Pet Platform (development draft)
+
+The v0.7 development branch starts with a local, offline portable v1 ZIP validation boundary. It is not yet a desktop import feature or release.
+
+A package contains runtime.json, behavior.json, boncuk-portable.json and the nine exact PNG atlas paths emitted by the extended exporter. Optional boncuk-provenance.json is informational and is discarded by validation. The root contains these files directly, not an enclosing folder. Existing 240x176 geometry, frame counts, timings and behavior policy remain unchanged. Only artwork may differ. A content hash identifies the validated manifest and atlas hashes; it is not a signature or proof of artwork ownership.
+
+Run `python tools/boncuk_pet_package.py character.zip` after installing tools/requirements.txt. No user directories are modified. The validator uses a private temporary directory, a fixed path allowlist, bounded entry count, 32 MiB archive/expanded size, 4 MiB per PNG and 128 KiB per JSON; it rejects duplicate names, links, nonregular files, unsupported compression, encrypted entries, malformed metadata and incorrect image geometry/hash. These are initial implementation bounds for the fixed portable v1 geometry, not a claim of complete hostile-image isolation.
+
+Next: native import/selection, platform-specific bounded decoding, atomic storage/rollback, persisted selection, and tests on Windows, GNOME, X11 and AppKit. The current built-in Boncuk and runtime assets are unchanged. Do not expose third-party artwork as a release asset without appropriate rights. No network or AI API is needed for the runtime.
