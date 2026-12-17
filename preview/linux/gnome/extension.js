@@ -11,6 +11,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Engine} from './engine.js';
 import {blend} from './pixels.js';
 import {preferences} from './preferences.js';
+import {diagnosticSummary} from './diagnostics.js';
 import {PetLibrary} from './customPet.js';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 
@@ -18,6 +19,7 @@ export default class Boncuk extends Extension {
     enable() {
         try {
             this._timer=0; this._signals=[]; this._images=new Map();
+            this._diagTicks=0;this._diagDraws=0;this._diagStart=null;
             this._interactive=false;this._pointer=null;
             this._monitor=null; this._transition=null; this._visibleFrame=null; this._lastState=null;
             this._config=Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(),'boncuk-gnome.json']));
@@ -151,6 +153,14 @@ export default class Boncuk extends Extension {
             this._signals.push([Main.overview,Main.overview.connect('showing',()=>this._refresh())]);
             this._signals.push([Main.overview,Main.overview.connect('hidden',()=>this._refresh())]);
             this._signals.push([Main.sessionMode,Main.sessionMode.connect('updated',()=>this._refresh())]);
+            const diagnostic=menu.addAction('Start diagnostics',()=>{
+                const point={time:GLib.get_monotonic_time(),ticks:this._diagTicks,draws:this._diagDraws};
+                if(!this._diagStart){this._diagStart=point;diagnostic.label.text='Finish diagnostics';return;}
+                try{const r=diagnosticSummary(this._diagStart,point);Main.notify('Boncuk diagnostics',
+                    'Elapsed: '+r.seconds.toFixed(1)+' s; animation callbacks/s: '+r.ticks.toFixed(1)+'; texture updates/s: '+r.draws.toFixed(1)+'. CPU/RAM are shared with GNOME Shell.');}
+                catch(e){Main.notify('Boncuk diagnostics',e.message);}
+                finally{this._diagStart=null;diagnostic.label.text='Start diagnostics';}
+            });
             menu.addAction('Reset preferences',()=>{
                 this._size=100;this._engine.setActivity('Normal');this._paused=false;this._hidden=false;
                 pause.setToggleState(false);hide.setToggleState(false);
@@ -235,13 +245,13 @@ export default class Boncuk extends Extension {
                 blend(t.source,t.target.rgba,t.elapsed/t.duration,this._blendBuffer);
                 if(!this._blendImage.set_data(this._blendBuffer,Cogl.PixelFormat.RGBA_8888,240,176,960))
                     throw new Error('Transition upload failed');
-                this._actor.set_content(this._blendImage);
+                this._actor.set_content(this._blendImage);this._diagDraws++;
                 this._visibleFrame=this._blendBuffer;this._lastFrame=null;
                 this._place();return;
             }
         }
         if(key!==this._lastFrame){
-            this._actor.set_content(target.image);this._visibleFrame=target.rgba;this._lastFrame=key;
+            this._actor.set_content(target.image);this._diagDraws++;this._visibleFrame=target.rgba;this._lastFrame=key;
         }
         this._place();
     }
@@ -262,7 +272,7 @@ export default class Boncuk extends Extension {
     _schedule() {
         const wait=this._transition?Math.max(1,Math.ceil(Math.min(30,this._transition.duration-this._transition.elapsed))):this._engine.nextDelay();
         this._timer=GLib.timeout_add(GLib.PRIORITY_DEFAULT,wait,()=>{
-            this._timer=0;
+            this._timer=0;this._diagTicks++;
             try{
                 const now=GLib.get_monotonic_time();
                 const dt=(now-this._last)/1000;
@@ -275,7 +285,7 @@ export default class Boncuk extends Extension {
         });
     }
     disable() {
-        this._stop();this._pointer=null;this._interactive=false;
+        this._stop();this._pointer=null;this._interactive=false;this._diagStart=null;
         if(this._catDialog){this._catDialog.destroy();this._catDialog=null;}
         this._pets=null;
         for(const [obj,id] of this._signals??[])obj.disconnect(id);

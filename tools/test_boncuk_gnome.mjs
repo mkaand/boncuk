@@ -112,3 +112,7 @@ assert.equal(reaction.interaction,false);
 reaction.setMode('Demo');assert.equal(reaction.react(),false);
 reaction.select('Walk');assert.equal(reaction.react(),false);
 console.log('PASS: shared click reaction timing and mode guard');
+
+const {diagnosticSummary}=await import(pathToFileURL(path.join(root,'diagnostics.js')));
+assert.deepEqual(diagnosticSummary({time:0,ticks:0,draws:0},{time:2000000,ticks:60,draws:40}),{seconds:2,ticks:30,draws:20});
+assert.throws(()=>diagnosticSummary({time:0,ticks:0,draws:0},{time:0,ticks:0,draws:0}));

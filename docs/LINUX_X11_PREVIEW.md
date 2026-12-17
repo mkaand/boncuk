@@ -27,3 +27,6 @@ Default Cat: Boncuk remains embedded. Custom imports a prepared portable v1 cat 
 ### X11 local settings parity
 
 The normal Linux launcher now uses local character and preferences paths (XDG_DATA_HOME and XDG_CONFIG_HOME). Persist size, activity, pause, hide, topmost and click reaction only; the display and position remain session-local. The menu includes Left/Center/Right position and reset preferences. Settings are bounded and atomically saved, invalid files fall back without rewriting. No startup entry or system configuration change. A hidden pet remains recoverable through the tray or controls window. Native XCB CI exercises persistence and positioning; physical desktop behavior remains untested.
+
+### Startup and diagnostics candidate
+Explicit Start at login creates only the matching user-owned XDG desktop entry for this extracted path; refuses collisions. Disable before moving the package. Start/Finish diagnostics measures normalized process CPU, peak RSS and callback rate, no telemetry. CI covers isolated entry creation/removal and arithmetic, not a real login.

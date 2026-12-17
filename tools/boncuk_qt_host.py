@@ -102,6 +102,8 @@ class QtHost:
         self.controls = None
         self.session = None
         self.next_display_refresh = 0
+        self.diagnostic_ticks = 0
+        self.diagnostic_start = None
 
     def displays(self):
         screens = self.app.screens()
@@ -253,10 +255,43 @@ class QtHost:
                     action.blockSignals(True);action.setChecked(value);action.blockSignals(False)
                 persist()
             menu.addAction("Reset preferences",reset_preferences)
+            self.x11_tools(menu,base)
         menu.addAction("Quit",session.close)
         if not self.smoke:
             self.timer.start(15)
 
+    def x11_tools(self, menu, base):
+        from boncuk_x11_startup import enabled, set_enabled
+        from boncuk_x11_diagnostics import point, summary
+        startup_path = Path(os.environ.get("XDG_CONFIG_HOME") or str(Path.home()/".config"))/"autostart"/"boncuk.desktop"
+        launcher = base/"launch_boncuk_linux.sh"
+        action = menu.addAction("Start at login")
+        action.setCheckable(True)
+        action.setChecked(enabled(startup_path,launcher))
+        def toggle(value):
+            try:
+                set_enabled(startup_path,launcher,value)
+            except (OSError,ValueError) as error:
+                QMessageBox.warning(self.overlay,"Boncuk startup",str(error))
+            action.blockSignals(True);action.setChecked(enabled(startup_path,launcher));action.blockSignals(False)
+        action.toggled.connect(toggle)
+        sample = menu.addAction("Start diagnostics")
+        def measure():
+            if self.diagnostic_start is None:
+                self.diagnostic_start = point(self.diagnostic_ticks)
+                sample.setText("Finish diagnostics")
+            else:
+                try:
+                    result=summary(self.diagnostic_start,point(self.diagnostic_ticks),os.cpu_count() or 1)
+                    message=("Elapsed: %.1f s\nProcess CPU (normalized): %.2f%%\n"
+                             "Peak process RSS: %.1f MiB\nHost callbacks/s: %.1f" %
+                             (result["seconds"],result["cpu_percent"],result["peak_rss_mib"],result["ticks_per_second"]))
+                    QMessageBox.information(self.overlay,"Boncuk diagnostics",message)
+                except ValueError as error:
+                    QMessageBox.warning(self.overlay,"Boncuk diagnostics",str(error))
+                finally:
+                    self.diagnostic_start=None;sample.setText("Start diagnostics")
+        sample.triggered.connect(measure)
     def tick(self):
         try:
             now = time.monotonic()*1000
@@ -264,6 +299,7 @@ class QtHost:
                 self.session.refresh_displays()
                 self.next_display_refresh = now+1000
             snapshot = self.session.tick(now)
+            self.diagnostic_ticks += 1
             moving = snapshot.state == "Walk" or snapshot.transition_elapsed_ms < snapshot.transition_duration_ms
             interval = 250 if self.session.suspended else 15 if moving else 50
             if self.timer.interval() != interval:

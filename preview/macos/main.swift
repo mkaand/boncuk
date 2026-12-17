@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
+import ServiceManagement
 
 final class SpriteView: NSView {
     var image: CGImage? { didSet { needsDisplay = true } }
@@ -75,6 +76,8 @@ final class Host: NSObject, NSApplicationDelegate {
     var panel: NSPanel?
     var status: NSStatusItem?
     var timer: Timer?
+    var diagnosticTicks=0
+    var diagnosticStart: (time:Double,cpu:Double,ticks:Int)?
     var observers: [NSObjectProtocol] = []
     var x: CGFloat?
     var size: CGFloat = 100
@@ -149,6 +152,10 @@ final class Host: NSObject, NSApplicationDelegate {
         let version = Bundle.main.object(forInfoDictionaryKey:"BoncukVersion") as? String ?? "Preview"
         let versionItem = NSMenuItem(title:"Boncuk "+version,action:nil,keyEquivalent:"")
         versionItem.isEnabled = false; menu.addItem(versionItem)
+        let startup=NSMenuItem(title:"Start at login",action:#selector(toggleLogin(_:)),keyEquivalent:"")
+        startup.target=self;startup.state=SMAppService.mainApp.status == .enabled ? .on:.off;menu.addItem(startup)
+        let diagnostic=NSMenuItem(title:"Start diagnostics",action:#selector(measure(_:)),keyEquivalent:"")
+        diagnostic.target=self;menu.addItem(diagnostic)
         add("Quit Boncuk",to:menu) { NSApp.terminate(nil) }
         item.menu = menu; status = item
         let center = NSWorkspace.shared.notificationCenter
@@ -157,6 +164,33 @@ final class Host: NSObject, NSApplicationDelegate {
             center.addObserver(forName:NSWorkspace.didWakeNotification,object:nil,queue:.main) { [weak self] _ in self?.sleeping = false; self?.refresh() }
         ]
         refresh()
+    }
+    @objc func toggleLogin(_ sender:NSMenuItem){
+        let service=SMAppService.mainApp
+        do{
+            switch service.status{
+            case .enabled,.requiresApproval: try service.unregister()
+            case .notRegistered: try service.register()
+            default: catMessage("Install Boncuk.app in Applications before enabling Login Items.")
+            }
+            if service.status == .requiresApproval{catMessage("Approve Boncuk in System Settings > General > Login Items.")}
+        }catch{catMessage("Login Items: "+error.localizedDescription)}
+        sender.state=service.status == .enabled ? .on:.off
+    }
+    @objc func measure(_ sender:NSMenuItem){
+        let now=ProcessInfo.processInfo.systemUptime,cpu=boncuk_cpu_seconds()
+        guard cpu>=0 else{catMessage("Process metrics unavailable");return}
+        if let start=diagnosticStart{
+            diagnosticStart=nil;sender.title="Start diagnostics"
+            let elapsed=now-start.time
+            guard elapsed>0,cpu>=start.cpu else{return}
+            let normalized=100*(cpu-start.cpu)/elapsed/Double(max(1,ProcessInfo.processInfo.activeProcessorCount))
+            let peak=Double(boncuk_peak_rss())/1048576
+            let rate=Double(diagnosticTicks-start.ticks)/elapsed
+            catMessage(String(format:"Elapsed: %.1f s\nProcess CPU (normalized): %.2f%%\nPeak process RSS: %.1f MiB\nAnimation callbacks/s: %.1f",elapsed,normalized,peak,rate))
+        }else{
+            diagnosticStart=(now,cpu,diagnosticTicks);sender.title="Finish diagnostics"
+        }
     }
     func catMessage(_ text:String){
         let alert=NSAlert();alert.messageText="Boncuk";alert.informativeText=text;alert.runModal()
@@ -279,6 +313,7 @@ final class Host: NSObject, NSApplicationDelegate {
         let delay = (transition.map { max(1,min(30,$0.duration-$0.elapsed)) } ?? engine.nextDelay)/1000
         let t = Timer(timeInterval:delay,repeats:false) { [weak self] _ in
             guard let self = self else { return }
+            self.diagnosticTicks += 1
             let now = ProcessInfo.processInfo.systemUptime
             let elapsed = now-self.last
             self.last = now
@@ -358,6 +393,7 @@ do {
         try verify(!reaction.interaction)
         reaction.setMode("Demo");try verify(!reaction.react())
         reaction.select("Walk");try verify(!reaction.react())
+        try verify(boncuk_cpu_seconds()>=0 && boncuk_peak_rss()>0)
         let prefs = Preferences(size:999,activity:"invalid",paused:true,hidden:false).validated()
         try verify(prefs.size == 100 && prefs.activity == "Normal" && prefs.paused)
         let decoded = try JSONDecoder().decode(Preferences.self,from:JSONEncoder().encode(prefs))

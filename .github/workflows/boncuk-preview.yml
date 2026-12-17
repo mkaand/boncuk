@@ -339,7 +339,7 @@ jobs:
           dist="$RUNNER_TEMP/boncuk-linux-x11"
           mkdir -p "$dist"
           python tools/export_boncuk_runtime.py "$dist/runtime" --extended
-          cp tools/boncuk_qt_host.py tools/boncuk_x11_preferences.py tools/boncuk_session.py tools/boncuk_geometry.py tools/boncuk_engine.py tools/boncuk_renderer.py tools/boncuk_extended_runtime.py tools/boncuk_pet_package.py tools/boncuk_pet_store.py tools/validate_runtime.py tools/requirements-qt-host.txt tools/requirements.txt "$dist/"
+          cp tools/boncuk_qt_host.py tools/boncuk_x11_preferences.py tools/boncuk_x11_startup.py tools/boncuk_x11_diagnostics.py tools/boncuk_session.py tools/boncuk_geometry.py tools/boncuk_engine.py tools/boncuk_renderer.py tools/boncuk_extended_runtime.py tools/boncuk_pet_package.py tools/boncuk_pet_store.py tools/validate_runtime.py tools/requirements-qt-host.txt tools/requirements.txt "$dist/"
           cp LICENSE LICENSE-ASSETS.md VERSION "$dist/"
           cp docs/LINUX_X11_PREVIEW.md "$dist/README.md"
           cp tools/launch_boncuk_linux.sh "$dist/"
