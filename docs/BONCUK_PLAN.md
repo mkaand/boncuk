@@ -15,7 +15,7 @@ An offline desktop companion inspired by Boncuk, with a reusable character pipel
 | 6 | Performance and distribution | Optimization cycle closed with mixed memory results; distribution/signing pending |
 | 7 | Shared character runtime | Core, behavior, raster, geometry and host/session CI passed; Qt source and frozen host CI passed; local evaluation build and dependency audit candidate; redistribution review open |
 | 8 | Linux (X11 and Wayland separately) | X11 virtual CI PASS; GNOME 46 Wayland alpha.2 physical OP-009 PASS; alpha.4 refinement CI PASS; physical refinement acceptance pending |
-| 9 | macOS AppKit adaptation | Universal native candidate; automated build/self-test; physical NOT TESTED (owner has no Mac) |
+| 9 | macOS AppKit adaptation | Universal native alpha.1 automated build/self-test PASS; alpha.2 controls candidate; physical NOT TESTED (owner has no Mac) |
 | 10 | Advanced anatomical animations | Pending |
 | 11 | Custom pet platform | Pending |
 | 12 | Stable multiplatform release | Pending |
@@ -41,7 +41,7 @@ Maintain upstream tests and existing character contracts. Add platform-neutral v
 
 ## Next work
 
-1. Validate unified macOS native CI candidate and synchronized package output; GNOME core OP-009 complete, alpha.4 refinements await batched physical acceptance.
+1. First synchronized platform CI PASS (PR #38). Finish macOS controls, then advanced animations/custom pets; GNOME core OP-009 complete, refinements await batched physical acceptance.
 2. Use milestone-based physical acceptance; avoid repeating passed tests unnecessarily. Direct drag and transition blending remain open. No automatic session or security changes.
 3. Keep distribution/signing and third-party redistribution review open in parallel (0.3.x milestone deferred, not complete).
 4. Defer residual Windows seam refinement to the advanced animation milestone; no repeated Windows CPU/RAM tests unless a material regression is observed.
