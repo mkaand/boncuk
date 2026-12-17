@@ -1,6 +1,6 @@
 # Boncuk development plan
 
-**Status:** Windows 0.2.x development milestone closed at owner direction, using v0.2.0-alpha.13 as unsigned reference. Residual minor contour defect deferred, not visual PASS. OP-008 CPU/memory improvements recorded. Active milestone: synchronized multiplatform v0.6.x animation refinement; OP-009 5/5 physical PASS on alpha.2. Trusted signing and redistribution review remain open.
+**Status:** Windows 0.2.x development milestone closed at owner direction, using v0.2.0-alpha.13 as unsigned reference. Residual minor contour defect deferred, not visual PASS. OP-008 CPU/memory improvements recorded. Active milestone: v0.7.x Custom Pet Platform; v0.6.0-alpha.4 main CI and immutable tag verified; OP-009 5/5 physical PASS on alpha.2. Trusted signing and redistribution review remain open.
 
 ## Product intent
 
@@ -15,9 +15,9 @@ An offline desktop companion inspired by Boncuk, with a reusable character pipel
 | 6 | Performance and distribution | Optimization cycle closed with mixed memory results; distribution/signing pending |
 | 7 | Shared character runtime | Core, behavior, raster, geometry and host/session CI passed; Qt source and frozen host CI passed; local evaluation build and dependency audit candidate; redistribution review open |
 | 8 | Linux (X11 and Wayland separately) | X11 virtual CI PASS; GNOME 46 Wayland alpha.2 physical OP-009 PASS; alpha.4 refinement CI PASS; physical refinement acceptance pending |
-| 9 | macOS AppKit adaptation | Universal native alpha.1 automated build/self-test PASS; alpha.2 controls candidate; physical NOT TESTED (owner has no Mac) |
-| 10 | Advanced anatomical animations | In progress; alpha.1 sleep CI PASS; alpha.2 stretch/belly CI PASS; alpha.3 grooming CI PASS; alpha.4 autonomous behavior candidate |
-| 11 | Custom pet platform | Next milestone after autonomous behavior CI; validated local character import and selection prioritized |
+| 9 | macOS AppKit adaptation | Universal native alpha.1 automated build/self-test PASS; alpha.2 controls merged; synchronized alpha.4 CI PASS; physical NOT TESTED (owner has no Mac) |
+| 10 | Advanced anatomical animations | Completed automated scope; alpha.4 main 6/6 CI and tag PASS; physical refinements pending |
+| 11 | Custom pet platform | Active draft PR #44; package validation CI PASS; local library and selection under development |
 | 12 | Stable multiplatform release | Pending |
 
 Version roadmap: 0.2.x Windows/shared runtime, 0.4.x Linux, 0.5.x synchronized Windows/Linux/macOS previews, 0.6–0.9 advanced animation/custom pets. Distribution/signing work remains open (0.3.x deferred); 1.0 stable subject to acceptance. Owner requires common version and parallel platform CI from 0.5.0-alpha.1 onward. A common version does not imply exact platform feature parity or automatic device updates. macOS physical testing will not be assigned to the owner.
@@ -41,7 +41,7 @@ Maintain upstream tests and existing character contracts. Add platform-neutral v
 
 ## Next work
 
-1. First synchronized platform CI PASS (PR #38). Finish macOS controls, then advanced animations/custom pets; GNOME core OP-009 complete, refinements await batched physical acceptance.
+1. Complete custom pet local library and native host adapters, then batch physical acceptance of Windows and GNOME. macOS physical testing remains unavailable.
 2. Use milestone-based physical acceptance; avoid repeating passed tests unnecessarily. Direct drag and transition blending remain open. No automatic session or security changes.
 3. Keep distribution/signing and third-party redistribution review open in parallel (0.3.x milestone deferred, not complete).
 4. Defer residual Windows seam refinement to the advanced animation milestone; no repeated Windows CPU/RAM tests unless a material regression is observed.

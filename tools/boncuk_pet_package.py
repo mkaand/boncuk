@@ -125,42 +125,82 @@ def _read_archive(source, root, clips):
         raise ValueError("missing required package files")
 
 
+def validate_directory(root):
+    """Validate an extracted package in a private, trusted local directory."""
+    root = Path(root)
+    clips = clip_contract()
+    image_paths = {c["path"] for c in clips.values()}
+    required = JSON_FILES | image_paths
+    if not _plain(root, directory=True):
+        raise ValueError("invalid package directory")
+    if {p.name for p in root.iterdir()} != JSON_FILES | {"sheets", "extensions"}:
+        raise ValueError("unexpected directory inventory")
+    for folder in ("sheets", "extensions"):
+        p = root / folder
+        if not _plain(p, directory=True) or {x.name for x in p.iterdir()} != {
+                Path(n).name for n in image_paths if n.startswith(folder + "/")}:
+            raise ValueError("invalid atlas directory")
+    total = 0
+    for name in required:
+        p = root / name
+        if not _plain(p):
+            raise ValueError("nonregular package file")
+        size = p.stat().st_size
+        total += size
+        if not 0 < size <= (MAX_IMAGE if name in image_paths else MAX_JSON) or total > MAX_TOTAL:
+            raise ValueError("package exceeds limits")
+    hashes = {}
+    for clip in clips.values():
+        path = root / clip["path"]
+        count = len(clip["frames"])
+        columns = min(6, count)
+        expected_size = (columns*SIZE[0], ((count+columns-1)//columns)*SIZE[1])
+        # Check format and bounded dimensions before any pixel decode.
+        with Image.open(path, formats=["PNG"]) as im:
+            if im.size != expected_size or im.mode != "RGBA" or getattr(im, "n_frames", 1) != 1:
+                raise ValueError("invalid PNG format or dimensions")
+            im.verify()
+        with Image.open(path, formats=["PNG"]) as im:
+            im.load()
+        hashes[clip["path"]] = hashlib.sha256(path.read_bytes()).hexdigest()
+    geometry = {"canvas_size": list(SIZE), "anchor": [120, 176]}
+    core = {**geometry, "animations": {
+        n: clips[n] for n in ("walk-right", "walk-left", "seated-idle")}}
+    portable = {"schema": "boncuk.portable.v1", **geometry,
+                "states": CLIPS, "animations": clips, "behavior": policy(),
+                "sheet_sha256": hashes}
+    for name, expected in (("runtime.json", core),
+                           ("behavior.json", core_policy()),
+                           ("boncuk-portable.json", portable)):
+        if not _same(_json((root/name).read_bytes()), expected):
+            raise ValueError(f"invalid contract or integrity: {name}")
+    if validate(root) != 3 or validate_extended(root) != 9:
+        raise ValueError("runtime validation failed")
+    canonical = json.dumps(portable, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def _plain(path, directory=False):
+    info = path.lstat()
+    return not (getattr(info, "st_file_attributes", 0) & 0x400) and (
+        stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode))
+
+
+def extract_validated(source, root):
+    """Extract to a fresh private directory owned by the caller."""
+    root = Path(root)
+    if not _plain(root, directory=True) or any(root.iterdir()):
+        raise ValueError("staging directory must be empty")
+    _read_archive(source, root, clip_contract())
+    return validate_directory(root)
+
+
 def validate_package(source):
     """Return a content identity after complete validation; installs nothing."""
-    clips = clip_contract()
     try:
         with tempfile.TemporaryDirectory(prefix="boncuk-pet-") as directory:
             root = Path(directory)
-            _read_archive(source, root, clips)
-            hashes = {}
-            for clip in clips.values():
-                path = root / clip["path"]
-                count = len(clip["frames"])
-                columns = min(6, count)
-                expected_size = (columns*SIZE[0], ((count+columns-1)//columns)*SIZE[1])
-                # Check format and bounded dimensions before any pixel decode.
-                with Image.open(path, formats=["PNG"]) as im:
-                    if im.size != expected_size or im.mode != "RGBA" or getattr(im, "n_frames", 1) != 1:
-                        raise ValueError("invalid PNG format or dimensions")
-                    im.verify()
-                with Image.open(path, formats=["PNG"]) as im:
-                    im.load()
-                hashes[clip["path"]] = hashlib.sha256(path.read_bytes()).hexdigest()
-            geometry = {"canvas_size": list(SIZE), "anchor": [120, 176]}
-            core = {**geometry, "animations": {
-                n: clips[n] for n in ("walk-right", "walk-left", "seated-idle")}}
-            portable = {"schema": "boncuk.portable.v1", **geometry,
-                        "states": CLIPS, "animations": clips, "behavior": policy(),
-                        "sheet_sha256": hashes}
-            for name, expected in (("runtime.json", core),
-                                   ("behavior.json", core_policy()),
-                                   ("boncuk-portable.json", portable)):
-                if not _same(_json((root/name).read_bytes()), expected):
-                    raise ValueError(f"invalid contract or integrity: {name}")
-            if validate(root) != 3 or validate_extended(root) != 9:
-                raise ValueError("runtime validation failed")
-            canonical = json.dumps(portable, sort_keys=True, separators=(",", ":")).encode("utf-8")
-            return hashlib.sha256(canonical).hexdigest()
+            return extract_validated(source, root)
     except (OSError, RuntimeError, ValueError, KeyError, TypeError, OverflowError,
             SyntaxError, zipfile.BadZipFile, NotImplementedError,
             Image.DecompressionBombError) as exc:
