@@ -14,6 +14,9 @@ def package(runtime, output):
         raise ValueError("choose new output")
     shutil.copytree(ROOT / "preview/linux/gnome", output)
     (output / "frames").mkdir()
+    (output / "contract").mkdir()
+    for name in ("runtime.json", "behavior.json", "boncuk-portable.json"):
+        shutil.copyfile(runtime / name, output / "contract" / name)
     data = json.loads((runtime / "boncuk-portable.json").read_text())
     manifest = {k:data[k] for k in ("schema","canvas_size","anchor","states","behavior")}
     clips = {}

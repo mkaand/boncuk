@@ -66,6 +66,9 @@ def assemble(artifacts, out, version, commit, run):
     verify_zip(gnome_zip)
     subprocess.run(["bash", str(gnome/"Boncuk-GNOME46.run"), "--check-only"], check=True)
     pack(win, out/(prefix+"-Windows-x64.zip"))
+    portable=out/(prefix+"-Windows-x64.exe")
+    shutil.copyfile(win/"Boncuk.exe",portable)
+    require(digest(portable)==info["sha256"],"Portable EXE differs from verified build")
     pack(x11, out/(prefix+"-Linux-X11-source.zip"))
     shutil.copyfile(gnome_zip, out/(prefix+"-Linux-GNOME46.zip"))
     shutil.copyfile(gnome/"Boncuk-GNOME46.run", out/(prefix+"-Linux-GNOME46.run"))
@@ -85,12 +88,12 @@ def assemble(artifacts, out, version, commit, run):
     (out/"release-build-info.json").write_text(json.dumps({
         "version": version, "sourceCommit": commit, "runId": run,
         "windowsAuthenticode": "NotSigned", "macOS": "ad-hoc; not notarized",
-        "scope": "unsigned prerelease preview; native GNOME/AppKit custom import pending",
+        "scope": "unsigned development release; all hosts share custom import; physical UI acceptance pending",
         "assets": {p.name: digest(p) for p in sorted(out.iterdir())}
     }, indent=2)+"\n")
     (out/"SHA256SUMS.txt").write_text("".join(
         f"{digest(p)}  {p.name}\n" for p in sorted(out.iterdir())))
-    require(len(list(out.iterdir())) == 8, "unexpected release asset inventory")
+    require(len(list(out.iterdir())) == 9, "unexpected release asset inventory")
 
 
 if __name__ == "__main__":

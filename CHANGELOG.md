@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1 (development release candidate)
+
+- Synchronize all platform versions; native GNOME and AppKit custom character import, X11 local settings and positioning, opt-in interactions, startup and local diagnostics.
+- Add X11/macOS experimental fullscreen detection, macOS topmost control and GNOME fullscreen suspension. Native compositor behavior and physical acceptance remain unverified.
+- Rebuild unchanged Windows WPF runtime, publish identical direct portable EXE and ZIP. Preserve v0.7.0 assets and tags; no signing or Creator wizard yet.
+
 ## 0.7.0 (prerelease candidate)
 
 - Merge PR #44 after six successful CI jobs: bounded portable ZIP validation, local library, persistent selection and fallback; native WPF and experimental Qt source host support. Default Cat: Boncuk remains embedded; Custom imports prepared animation packages. No photo-to-pixel-art generation yet.

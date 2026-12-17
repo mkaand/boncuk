@@ -15,3 +15,17 @@ Activity (Calm/Normal/Active), display selection by current index, Left/Center/R
 ## Alpha.4 product refinement
 
 Add local preferences in `$XDG_CONFIG_HOME/boncuk-gnome.json` (or the standard user config directory): size, activity, pause and hide, validated on read, bounded to 4096 bytes. Reset in the paw menu. Monitor selection is not persisted. Add alpha-correct 180/300 ms smoothstep transitions; the JS adapter freezes gait and state timing during the blend. Hidden, overview and locked/greeter sessions suspend timers. Transitions use a reusable upload buffer and retain straight RGBA frames in memory; memory/compositor impact has not been measured. Direct drag remains deferred to preserve click-through desktop behavior. OP-009 applies to alpha.2 only. Alpha.3/4 combined physical acceptance is pending; no new install is requested until CI passes.
+
+## Native character parity candidate
+
+Default Cat: Boncuk remains embedded. Custom imports a prepared portable v1 cat ZIP, validates exact built-in geometry/timing and atlas hashes, and persists selection without network access. Native GNOME accepts a local absolute ZIP path and applies selection after an explicit disable/enable; native macOS uses a file picker and applies after quit/relaunch. X11 launcher enables its local character library. No automatic restart, new runtime dependency, photo generation or OS security bypass. Invalid/missing selection falls back to Boncuk. Platform-specific drag, startup, diagnostics, fullscreen and physical GUI acceptance remain separate; do not claim complete parity yet.
+
+### Interaction parity candidate
+
+A session-only interaction switch enables the pet's rectangular input area for horizontal dragging and the shared 2.4-second seated click reaction in Auto mode. It defaults OFF on every launch/enable, retaining click-through behavior, and does not install global input hooks or request accessibility permissions. GNOME cancels a drag on leaving the actor; AppKit uses view-local mouse events. In interactive mode transparent pixels inside the window/actor bounds may intercept clicks. Engine timing is tested automatically; graphical mouse delivery and compositor behavior remain unverified. No changes to Windows WPF or user system settings.
+
+### Diagnostics candidate
+Start/Finish diagnostics reports extension-local callback and texture update rates. GNOME Shell is a shared process; per-extension CPU/RSS is not reported. Startup is the existing extension enablement mechanism.
+
+### Fullscreen candidate
+Mutter's selected-monitor fullscreen signal suspends animation and hides the actor, resuming on exit. Shell chrome stacking is intentionally native, not a Windows-style topmost switch. No compositor configuration change.

@@ -11,11 +11,16 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Engine} from './engine.js';
 import {blend} from './pixels.js';
 import {preferences} from './preferences.js';
+import {diagnosticSummary} from './diagnostics.js';
+import {PetLibrary} from './customPet.js';
+import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 
 export default class Boncuk extends Extension {
     enable() {
         try {
             this._timer=0; this._signals=[]; this._images=new Map();
+            this._diagTicks=0;this._diagDraws=0;this._diagStart=null;
+            this._interactive=false;this._pointer=null;
             this._monitor=null; this._transition=null; this._visibleFrame=null; this._lastState=null;
             this._config=Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(),'boncuk-gnome.json']));
             let saved={};
@@ -39,10 +44,12 @@ export default class Boncuk extends Extension {
             this._engine.setActivity(this._prefs.activity);
             this._engine.setMode('Auto');
             this._policy=data.behavior;
+            this._pets=new PetLibrary(this.path);
+            const custom=this._pets.current();this._activeCat=custom?.id??'boncuk';
             // Decode once before starting animation; no file IO on each tick.
             for (const [clip,animation] of Object.entries(data.animations)) {
-                const frames=animation.frames.map(f=>{
-                    const pix=GdkPixbuf.Pixbuf.new_from_file(GLib.build_filenamev([this.path,f.file]));
+                const frames=animation.frames.map((f,i)=>{
+                    const pix=custom?custom.frames.get(clip)[i]:GdkPixbuf.Pixbuf.new_from_file(GLib.build_filenamev([this.path,f.file]));
                     if (pix.get_width()!==240 || pix.get_height()!==176 || !pix.get_has_alpha())
                         throw new Error('Invalid frame');
                     const image=new Clutter.Image();
@@ -57,6 +64,27 @@ export default class Boncuk extends Extension {
             this._actor=new Clutter.Actor({reactive:false, width:180,height:132});
             this._actor.set_content_scaling_filters(Clutter.ScalingFilter.NEAREST,Clutter.ScalingFilter.NEAREST);
             Main.layoutManager.addChrome(this._actor,{affectsInputRegion:false,affectsStruts:false,trackFullscreen:true});
+            this._actor.connect('button-press-event',(_,event)=>{
+                if(!this._interactive||event.get_button()!==1)return Clutter.EVENT_PROPAGATE;
+                const [x]=event.get_coords();this._pointer={origin:x,start:this._x,dragged:false};
+                this._stop();return Clutter.EVENT_STOP;
+            });
+            this._actor.connect('motion-event',(_,event)=>{
+                if(!this._pointer)return Clutter.EVENT_PROPAGATE;
+                const [x]=event.get_coords();this._movePointer(x);return Clutter.EVENT_STOP;
+            });
+            this._actor.connect('button-release-event',(_,event)=>{
+                if(!this._pointer||event.get_button()!==1)return Clutter.EVENT_PROPAGATE;
+                const [x]=event.get_coords();this._movePointer(x);
+                const react=!this._pointer.dragged&&!this._paused;this._pointer=null;
+                if(react&&this._engine.react())this._transition=null;
+                this._refresh();return Clutter.EVENT_STOP;
+            });
+            // No compositor-wide grab: leaving the actor cancels a drag.
+            this._actor.connect('leave-event',()=>{
+                if(this._pointer){this._pointer=null;this._refresh();}
+                return Clutter.EVENT_PROPAGATE;
+            });
             this._indicator=new PanelMenu.Button(0.0,'Boncuk',false);
             const icon=new St.Icon({gicon:new Gio.FileIcon({file:Gio.File.new_for_path(GLib.build_filenamev([this.path,'icon.svg']))}),style_class:'system-status-icon'});
             this._indicator.add_child(icon);
@@ -72,6 +100,18 @@ export default class Boncuk extends Extension {
             menu.addAction('Demo',()=>{this._engine.setMode('Demo');this._refresh();});
             const poses=new PopupMenu.PopupSubMenuMenuItem('Animation');
             menu.addMenuItem(poses);
+            const characters=new PopupMenu.PopupSubMenuMenuItem('Character (next enable)');
+            menu.addMenuItem(characters);
+            characters.menu.addAction('Default Cat: Boncuk',()=>this._chooseCat('boncuk'));
+            const customs=new PopupMenu.PopupSubMenuMenuItem('Custom');
+            characters.menu.addMenuItem(customs);
+            const rebuildCats=()=>{
+                customs.menu.removeAll();
+                customs.menu.addAction('Import cat ZIP...',()=>this._importCat());
+                try{for(const id of this._pets.list())customs.menu.addAction((id===this._activeCat?'✓ ':'')+id.slice(0,16),()=>this._chooseCat(id));}
+                catch(e){Main.notify('Boncuk',e.message);}
+            };
+            rebuildCats();customs.menu.connect('open-state-changed',(_,open)=>{if(open)rebuildCats();});
             for (const state of Object.keys(data.states))
                 poses.menu.addAction(state,()=>{this._engine.select(state);this._refresh();});
             const sizes=new PopupMenu.PopupSubMenuMenuItem('Size');
@@ -99,6 +139,9 @@ export default class Boncuk extends Extension {
                     this._x=a.x+Math.max(0,a.width-180*this._size/100)*fraction;
                     this._refresh();
                 });
+            const interaction=new PopupMenu.PopupSwitchMenuItem('Interact with cat (session only)',false);
+            interaction.connect('toggled',(_,v)=>this._setInteraction(v));
+            menu.addMenuItem(interaction);
             const pause=new PopupMenu.PopupSwitchMenuItem('Pause',this._paused);
             pause.connect('toggled',(_,v)=>{this._paused=v;this._save();this._refresh();});
             menu.addMenuItem(pause);
@@ -107,9 +150,18 @@ export default class Boncuk extends Extension {
             menu.addMenuItem(hide);
             this._signals.push([Main.layoutManager,Main.layoutManager.connect('monitors-changed',()=>this._refresh())]);
             this._signals.push([global.display,global.display.connect('workareas-changed',()=>this._refresh())]);
+            this._signals.push([global.display,global.display.connect('in-fullscreen-changed',()=>this._refresh())]);
             this._signals.push([Main.overview,Main.overview.connect('showing',()=>this._refresh())]);
             this._signals.push([Main.overview,Main.overview.connect('hidden',()=>this._refresh())]);
             this._signals.push([Main.sessionMode,Main.sessionMode.connect('updated',()=>this._refresh())]);
+            const diagnostic=menu.addAction('Start diagnostics',()=>{
+                const point={time:GLib.get_monotonic_time(),ticks:this._diagTicks,draws:this._diagDraws};
+                if(!this._diagStart){this._diagStart=point;diagnostic.label.text='Finish diagnostics';return;}
+                try{const r=diagnosticSummary(this._diagStart,point);Main.notify('Boncuk diagnostics',
+                    'Elapsed: '+r.seconds.toFixed(1)+' s; animation callbacks/s: '+r.ticks.toFixed(1)+'; texture updates/s: '+r.draws.toFixed(1)+'. CPU/RAM are shared with GNOME Shell.');}
+                catch(e){Main.notify('Boncuk diagnostics',e.message);}
+                finally{this._diagStart=null;diagnostic.label.text='Start diagnostics';}
+            });
             menu.addAction('Reset preferences',()=>{
                 this._size=100;this._engine.setActivity('Normal');this._paused=false;this._hidden=false;
                 pause.setToggleState(false);hide.setToggleState(false);
@@ -118,16 +170,51 @@ export default class Boncuk extends Extension {
             this._refresh();
         } catch(e) { this.disable(); throw e; }
     }
+    _setInteraction(enabled){
+        if(!this._actor||this._interactive===enabled)return;
+        this._pointer=null;this._interactive=enabled;
+        Main.layoutManager.removeChrome(this._actor);
+        this._actor.reactive=enabled;
+        Main.layoutManager.addChrome(this._actor,{affectsInputRegion:enabled,affectsStruts:false,trackFullscreen:true});
+        this._refresh();
+    }
+    _movePointer(x){
+        const p=this._pointer;if(!p)return;
+        const delta=x-p.origin;
+        if(p.dragged||Math.abs(delta)>=4){p.dragged=true;this._x=p.start+delta;this._place();}
+    }
+    _chooseCat(id){
+        try{this._pets.select(id);Main.notify('Boncuk','Selection saved. Disable and enable Boncuk to apply it.');}
+        catch(e){Main.notify('Boncuk',e.message);}
+    }
+    _importCat(){
+        if(this._catDialog)return;
+        const dialog=new ModalDialog.ModalDialog();
+        this._catDialog=dialog;
+        dialog.contentLayout.add_child(new St.Label({text:'Enter the absolute path to a prepared cat ZIP.'}));
+        const entry=new St.Entry({hint_text:'/home/user/MyCat.zip',can_focus:true});
+        dialog.contentLayout.add_child(entry);
+        dialog.setButtons([{label:'Cancel',action:()=>dialog.close(),key:Clutter.KEY_Escape},
+            {label:'Import',default:true,action:()=>{
+                const path=entry.get_text().trim();dialog.close();
+                try{if(!GLib.path_is_absolute(path))throw Error('Use an absolute path');
+                    this._pets.import(path);Main.notify('Boncuk','Cat imported. Select it in Custom for next enable.');
+                }catch(e){Main.notify('Boncuk',e.message);}
+            }}]);
+        dialog.connect('closed',()=>{if(this._catDialog===dialog)this._catDialog=null;dialog.destroy();});
+        dialog.open();entry.grab_key_focus();
+    }
     _save() {
         try{
             const value=preferences({size:this._size,activity:this._engine.activity,paused:this._paused,hidden:this._hidden});
             this._config.replace_contents(new TextEncoder().encode(JSON.stringify(value)+'\n'),null,false,Gio.FileCreateFlags.PRIVATE,null);
         }catch(e){console.warn('Boncuk settings not saved: '+e.message);}
     }
+    _monitorIndex() {
+        return Main.layoutManager.monitors.some(m=>m.index===this._monitor)?this._monitor:Main.layoutManager.primaryIndex;
+    }
     _area() {
-        const monitors=Main.layoutManager.monitors;
-        const index=monitors.some(m=>m.index===this._monitor)?this._monitor:Main.layoutManager.primaryIndex;
-        return Main.layoutManager.getWorkAreaForMonitor(index);
+        return Main.layoutManager.getWorkAreaForMonitor(this._monitorIndex());
     }
     _place() {
         const a=this._area(), w=180*this._size/100, h=132*this._size/100;
@@ -160,13 +247,13 @@ export default class Boncuk extends Extension {
                 blend(t.source,t.target.rgba,t.elapsed/t.duration,this._blendBuffer);
                 if(!this._blendImage.set_data(this._blendBuffer,Cogl.PixelFormat.RGBA_8888,240,176,960))
                     throw new Error('Transition upload failed');
-                this._actor.set_content(this._blendImage);
+                this._actor.set_content(this._blendImage);this._diagDraws++;
                 this._visibleFrame=this._blendBuffer;this._lastFrame=null;
                 this._place();return;
             }
         }
         if(key!==this._lastFrame){
-            this._actor.set_content(target.image);this._visibleFrame=target.rgba;this._lastFrame=key;
+            this._actor.set_content(target.image);this._diagDraws++;this._visibleFrame=target.rgba;this._lastFrame=key;
         }
         this._place();
     }
@@ -176,18 +263,18 @@ export default class Boncuk extends Extension {
     _refresh() {
         this._stop();
         if(!this._actor)return;
-        const visible=Main.layoutManager.monitors.length>0&&!this._hidden&&!Main.overview.visible&&!Main.sessionMode.isLocked&&!Main.sessionMode.isGreeter;
+        const visible=Main.layoutManager.monitors.length>0&&!global.display.get_monitor_in_fullscreen(this._monitorIndex())&&!this._hidden&&!Main.overview.visible&&!Main.sessionMode.isLocked&&!Main.sessionMode.isGreeter;
         this._actor.visible=visible;
-        if(!visible){this._transition=null;this._visibleFrame=null;this._lastState=null;this._lastFrame=null;return;}
+        if(!visible){this._pointer=null;this._transition=null;this._visibleFrame=null;this._lastState=null;this._lastFrame=null;return;}
         this._draw();
-        if(this._paused)return;
+        if(this._paused||this._pointer)return;
         this._last=GLib.get_monotonic_time();
         this._schedule();
     }
     _schedule() {
         const wait=this._transition?Math.max(1,Math.ceil(Math.min(30,this._transition.duration-this._transition.elapsed))):this._engine.nextDelay();
         this._timer=GLib.timeout_add(GLib.PRIORITY_DEFAULT,wait,()=>{
-            this._timer=0;
+            this._timer=0;this._diagTicks++;
             try{
                 const now=GLib.get_monotonic_time();
                 const dt=(now-this._last)/1000;
@@ -200,7 +287,9 @@ export default class Boncuk extends Extension {
         });
     }
     disable() {
-        this._stop();
+        this._stop();this._pointer=null;this._interactive=false;this._diagStart=null;
+        if(this._catDialog){this._catDialog.destroy();this._catDialog=null;}
+        this._pets=null;
         for(const [obj,id] of this._signals??[])obj.disconnect(id);
         this._signals=[];
         if(this._actor){Main.layoutManager.removeChrome(this._actor);this._actor.destroy();this._actor=null;}

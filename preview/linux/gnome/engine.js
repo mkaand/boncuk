@@ -6,7 +6,7 @@ export class Engine {
     }
     enter(state) {
         if (!this.data.states[state]) throw new Error('Invalid state');
-        this.state = state; this.elapsed = 0; this.index = 0; this.carry = 0;
+        this.state = state; this.elapsed = 0; this.index = 0; this.carry = 0; this.interaction=false;
         const p = this.data.behavior;
         if (this.mode === 'Auto' && state !== 'Seated') this.lastNonseated = state;
         if (this.mode === 'Manual') this.duration = Infinity;
@@ -27,7 +27,22 @@ export class Engine {
         if (!['Calm','Normal','Active'].includes(activity)) throw new Error('Invalid activity');
         this.activity = activity;
     }
+    react() {
+        const p=this.data.behavior.click_reaction;
+        if(this.mode!==p.mode)return false;
+        this.enter(p.state);this.interaction=true;this.duration=p.duration_ms;
+        return true;
+    }
+    reactionFrame() {
+        let phase=this.elapsed;
+        for(const f of this.data.behavior.click_reaction.frames){
+            if(phase<f.duration_ms)return {index:f.index,wait:f.duration_ms-phase};
+            phase-=f.duration_ms;
+        }
+        return {index:0,wait:1};
+    }
     nextDelay() {
+        if(this.interaction)return Math.max(1,Math.ceil(Math.min(this.reactionFrame().wait,this.duration-this.elapsed)));
         if (this.state === 'Walk') {
             const frames = this.data.animations[this.data.states.Walk[0]].frames;
             return Math.max(1,Math.ceil(frames[this.index].duration_ms-this.carry));
@@ -57,6 +72,7 @@ export class Engine {
         const clip = names[this.direction === -1 && names.length === 2 ? 1 : 0];
         const animation = this.data.animations[clip];
         if (this.state === 'Walk') return {clip,index:this.index};
+        if(this.interaction)return {clip,index:this.reactionFrame().index};
         const total = animation.frames.reduce((n,f)=>n+f.duration_ms,0);
         if (animation.playback === 'once-hold-first' && this.elapsed >= total) return {clip,index:0};
         let phase = this.elapsed % total;

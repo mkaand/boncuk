@@ -47,3 +47,13 @@ Maintain upstream tests and existing character contracts. Add platform-neutral v
 4. Defer residual Windows seam refinement to the advanced animation milestone; no repeated Windows CPU/RAM tests unless a material regression is observed.
 
 Owner versioning decision (2026-12-17): use numeric MAJOR.MINOR.PATCH versions from v0.7.0 onward. Preview status is recorded in GitHub Releases metadata; no suffixes in new version names. Never move historical tags. Future publication requires explicit owner approval and the complete CI/release gate; v1.0 stable signing requirements remain unchanged.
+
+Owner priority: before Sprint 12, close Linux/macOS feature gaps against Windows. Preserve all published v0.7.0 assets and tags. Owner clarification: all platforms must use the same numeric release version; rebuild Windows unchanged and publish the synchronized v0.7.1 packages only after the complete gate passes. No Mac physical test requested; Creator wizard deferred.
+
+Parity batch 2: X11 local preferences and positioning added; GNOME/AppKit interaction and startup differences still open. No release until verification.
+
+Parity batch 3: opt-in, session-local GNOME/AppKit mouse interaction and deterministic click-reaction timing. Physical input acceptance remains pending.
+
+Parity batch 4: opt-in X11 autostart and macOS Login Items, on-demand process diagnostics on X11/macOS and extension-local callback/texture counters on GNOME. OS startup and graphical acceptance are not proven by CI. No system changes without user interaction. Fullscreen/topmost platform differences and final release audit remain open.
+
+Parity batch 5: opt-in X11 EWMH and macOS geometric fullscreen detection, macOS topmost control, GNOME compositor fullscreen timer suspension. GNOME Shell retains its native stacking policy; do not claim identical window semantics. Synchronized v0.7.1 candidate, including direct portable Windows EXE plus existing ZIP. All four platform packages and template must pass CI and release integrity checks before publication. Physical acceptance and signing remain open.

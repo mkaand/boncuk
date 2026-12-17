@@ -1,9 +1,18 @@
 import AppKit
 import Foundation
 import ImageIO
+import UniformTypeIdentifiers
+import ServiceManagement
 
 final class SpriteView: NSView {
     var image: CGImage? { didSet { needsDisplay = true } }
+    var pressed: ((CGFloat)->Void)?
+    var dragged: ((CGFloat)->Void)?
+    var released: ((CGFloat)->Void)?
+    override func acceptsFirstMouse(for event:NSEvent?)->Bool { true }
+    override func mouseDown(with event:NSEvent){pressed?(NSEvent.mouseLocation.x)}
+    override func mouseDragged(with event:NSEvent){dragged?(NSEvent.mouseLocation.x)}
+    override func mouseUp(with event:NSEvent){released?(NSEvent.mouseLocation.x)}
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.clear(dirtyRect)
@@ -30,6 +39,8 @@ struct Preferences: Codable {
     var activity = "Normal"
     var paused = false
     var hidden = false
+    var topmost: Bool? = nil
+    var hideFullscreen: Bool? = nil
     func validated() -> Self {
         var p = self
         if ![75,100,125,150].contains(p.size) { p.size = 100 }
@@ -60,16 +71,27 @@ struct Transition {
 final class Host: NSObject, NSApplicationDelegate {
     let engine: Engine
     let images: [String:CGImage]
+    let library: PetLibrary
+    let activeCat: String
+    var customMenu: NSMenu?
     let view = SpriteView()
     var panel: NSPanel?
     var status: NSStatusItem?
     var timer: Timer?
+    var fullscreenTimer: Timer?
+    var fullscreenActive=false
+    var hideFullscreen=false
+    var topmost=true
+    var diagnosticTicks=0
+    var diagnosticStart: (time:Double,cpu:Double,ticks:Int)?
     var observers: [NSObjectProtocol] = []
     var x: CGFloat?
     var size: CGFloat = 100
     var hidden = false
     var paused = false
     var sleeping = false
+    var interactive = false
+    var pointer: (origin:CGFloat,start:CGFloat,dragged:Bool)?
     var last = 0.0
     var lastFrame: String?
     var actions: [() -> Void] = []
@@ -77,25 +99,29 @@ final class Host: NSObject, NSApplicationDelegate {
     var displayID: UInt32?
     var lastState: String?
     var transition: Transition?
-    init(_ engine: Engine, images: [String:CGImage]) {
-        self.engine = engine; self.images = images
+    init(_ engine: Engine, images: [String:CGImage], library:PetLibrary, activeCat:String) {
+        self.engine = engine; self.images = images; self.library=library;self.activeCat=activeCat
         if let data = UserDefaults.standard.data(forKey:"BoncukPreferences"), data.count <= 4096,
            let saved = try? JSONDecoder().decode(Preferences.self,from:data) {
             let p = saved.validated()
             size = CGFloat(p.size); engine.activity = p.activity; paused = p.paused; hidden = p.hidden
+            topmost=p.topmost ?? true;hideFullscreen=p.hideFullscreen ?? false
             engine.setMode("Auto")
         }
     }
     func save() {
-        let p = Preferences(size:Int(size),activity:engine.activity,paused:paused,hidden:hidden).validated()
+        let p = Preferences(size:Int(size),activity:engine.activity,paused:paused,hidden:hidden,topmost:topmost,hideFullscreen:hideFullscreen).validated()
         if let data = try? JSONEncoder().encode(p) { UserDefaults.standard.set(data,forKey:"BoncukPreferences") }
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
         let p = NSPanel(contentRect:.zero,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:true)
         p.backgroundColor = .clear; p.isOpaque = false; p.hasShadow = false
-        p.ignoresMouseEvents = true; p.hidesOnDeactivate = false; p.level = .floating
+        p.ignoresMouseEvents = true; p.hidesOnDeactivate = false; p.level = topmost ? .floating : .normal
         p.collectionBehavior = [.canJoinAllSpaces,.ignoresCycle]
         p.contentView = view; panel = p
+        view.pressed={[weak self] x in self?.pointerDown(x)}
+        view.dragged={[weak self] x in self?.pointerMove(x)}
+        view.released={[weak self] x in self?.pointerUp(x)}
         let item = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
         item.button?.title = "🐾"
         let menu = NSMenu()
@@ -103,6 +129,9 @@ final class Host: NSObject, NSApplicationDelegate {
         add("Demo", to:menu) { [weak self] in self?.engine.setMode("Demo") }
         let animation = submenu("Animation",menu)
         for state in engine.data.behavior.demo_order { add(state,to:animation) { [weak self] in self?.engine.select(state) } }
+        let characters=submenu("Character (next launch)",menu)
+        add("Default Cat: Boncuk",to:characters){[weak self] in self?.chooseCat("boncuk")}
+        customMenu=submenu("Custom",characters);rebuildCats()
         let sizes = submenu("Size",menu)
         for n in [75,100,125,150] { add("\(n)%",to:sizes) { [weak self] in self?.size = CGFloat(n) } }
         let levels = submenu("Activity",menu)
@@ -116,9 +145,19 @@ final class Host: NSObject, NSApplicationDelegate {
                 self.x = a.minX+max(0,a.width-self.width)*CGFloat(fraction)
             }
         }
+        let top=NSMenuItem(title:"Always on top",action:#selector(toggleTop(_:)),keyEquivalent:"")
+        top.target=self;top.state=topmost ? .on:.off;menu.addItem(top)
+        let full=NSMenuItem(title:"Hide during fullscreen (experimental)",action:#selector(toggleFullscreen(_:)),keyEquivalent:"")
+        full.target=self;full.state=hideFullscreen ? .on:.off;menu.addItem(full)
         add("Reset preferences",to:menu) { [weak self] in
             guard let self = self else { return }
             self.size = 100; self.engine.activity = "Normal"; self.hidden = false; self.paused = false
+            self.topmost=true;self.panel?.level = .floating;top.state = .on
+            self.hideFullscreen=false;full.state = .off;self.configureFullscreen()
+        }
+        add("Toggle interaction (session only)",to:menu){[weak self] in
+            guard let self=self else{return};self.interactive.toggle();self.pointer=nil
+            self.panel?.ignoresMouseEvents = !self.interactive
         }
         add("Pause / Resume",to:menu) { [weak self] in self?.paused.toggle() }
         add("Hide / Show",to:menu) { [weak self] in self?.hidden.toggle() }
@@ -126,6 +165,10 @@ final class Host: NSObject, NSApplicationDelegate {
         let version = Bundle.main.object(forInfoDictionaryKey:"BoncukVersion") as? String ?? "Preview"
         let versionItem = NSMenuItem(title:"Boncuk "+version,action:nil,keyEquivalent:"")
         versionItem.isEnabled = false; menu.addItem(versionItem)
+        let startup=NSMenuItem(title:"Start at login",action:#selector(toggleLogin(_:)),keyEquivalent:"")
+        startup.target=self;startup.state=SMAppService.mainApp.status == .enabled ? .on:.off;menu.addItem(startup)
+        let diagnostic=NSMenuItem(title:"Start diagnostics",action:#selector(measure(_:)),keyEquivalent:"")
+        diagnostic.target=self;menu.addItem(diagnostic)
         add("Quit Boncuk",to:menu) { NSApp.terminate(nil) }
         item.menu = menu; status = item
         let center = NSWorkspace.shared.notificationCenter
@@ -133,7 +176,98 @@ final class Host: NSObject, NSApplicationDelegate {
             center.addObserver(forName:NSWorkspace.willSleepNotification,object:nil,queue:.main) { [weak self] _ in self?.sleeping = true; self?.refresh() },
             center.addObserver(forName:NSWorkspace.didWakeNotification,object:nil,queue:.main) { [weak self] _ in self?.sleeping = false; self?.refresh() }
         ]
+        configureFullscreen()
         refresh()
+    }
+    @objc func toggleTop(_ sender:NSMenuItem){
+        topmost.toggle();panel?.level = topmost ? .floating:.normal
+        sender.state=topmost ? .on:.off;save();refresh()
+    }
+    @objc func toggleFullscreen(_ sender:NSMenuItem){
+        hideFullscreen.toggle();sender.state=hideFullscreen ? .on:.off
+        save();configureFullscreen();refresh()
+    }
+    func configureFullscreen(){
+        fullscreenTimer?.invalidate();fullscreenTimer=nil;fullscreenActive=false
+        guard hideFullscreen else{return}
+        updateFullscreen()
+        let t=Timer(timeInterval:1,repeats:true){[weak self] _ in self?.updateFullscreen()}
+        t.tolerance=0.1;fullscreenTimer=t;RunLoop.main.add(t,forMode:.common)
+    }
+    static func covers(_ window:CGRect,_ screen:CGRect)->Bool{
+        !window.isEmpty && !screen.isEmpty && window.minX<=screen.minX+2 && window.minY<=screen.minY+2 &&
+        window.maxX>=screen.maxX-2 && window.maxY>=screen.maxY-2
+    }
+    func updateFullscreen(){
+        var active=false
+        if hideFullscreen && !sleeping,
+           let screen=(NSScreen.screens.first(where:{screenID($0)==displayID}) ?? NSScreen.screens.first),
+           let id=screenID(screen),
+           let pid=NSWorkspace.shared.frontmostApplication?.processIdentifier,
+           pid != ProcessInfo.processInfo.processIdentifier,
+           let windows=CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]]{
+            let bounds=CGDisplayBounds(id)
+            for window in windows{
+                guard (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value==pid,
+                      (window[kCGWindowLayer as String] as? NSNumber)?.intValue==0,
+                      let raw=window[kCGWindowBounds as String] as? [String:Any],
+                      let rect=CGRect(dictionaryRepresentation:raw as CFDictionary) else{continue}
+                if Self.covers(rect,bounds){active=true;break}
+            }
+        }
+        if active != fullscreenActive{fullscreenActive=active;refresh()}
+    }
+    @objc func toggleLogin(_ sender:NSMenuItem){
+        let service=SMAppService.mainApp
+        do{
+            switch service.status{
+            case .enabled,.requiresApproval: try service.unregister()
+            case .notRegistered: try service.register()
+            default: catMessage("Install Boncuk.app in Applications before enabling Login Items.")
+            }
+            if service.status == .requiresApproval{catMessage("Approve Boncuk in System Settings > General > Login Items.")}
+        }catch{catMessage("Login Items: "+error.localizedDescription)}
+        sender.state=service.status == .enabled ? .on:.off
+    }
+    @objc func measure(_ sender:NSMenuItem){
+        let now=ProcessInfo.processInfo.systemUptime,cpu=boncuk_cpu_seconds()
+        guard cpu>=0 else{catMessage("Process metrics unavailable");return}
+        if let start=diagnosticStart{
+            diagnosticStart=nil;sender.title="Start diagnostics"
+            let elapsed=now-start.time
+            guard elapsed>0,cpu>=start.cpu else{return}
+            let normalized=100*(cpu-start.cpu)/elapsed/Double(max(1,ProcessInfo.processInfo.activeProcessorCount))
+            let peak=Double(boncuk_peak_rss())/1048576
+            let rate=Double(diagnosticTicks-start.ticks)/elapsed
+            catMessage(String(format:"Elapsed: %.1f s\nProcess CPU (normalized): %.2f%%\nPeak process RSS: %.1f MiB\nAnimation callbacks/s: %.1f",elapsed,normalized,peak,rate))
+        }else{
+            diagnosticStart=(now,cpu,diagnosticTicks);sender.title="Finish diagnostics"
+        }
+    }
+    func catMessage(_ text:String){
+        let alert=NSAlert();alert.messageText="Boncuk";alert.informativeText=text;alert.runModal()
+    }
+    func chooseCat(_ id:String){
+        do{try library.select(id);catMessage("Selection saved. Quit and reopen Boncuk to apply it.")}
+        catch{catMessage("Character selection failed: "+error.localizedDescription)}
+    }
+    @objc func importCat(_ sender:NSMenuItem){
+        let panel=NSOpenPanel();panel.canChooseDirectories=false;panel.allowsMultipleSelection=false
+        panel.allowedContentTypes=[.zip]
+        if panel.runModal() == .OK,let url=panel.url{
+            do{_=try library.importFile(url);rebuildCats();catMessage("Cat imported. Select it in Custom for next launch.")}
+            catch{catMessage("Invalid cat package: "+error.localizedDescription)}
+        }
+    }
+    @objc func selectCat(_ sender:NSMenuItem){if let id=sender.representedObject as? String{chooseCat(id)}}
+    func rebuildCats(){
+        guard let menu=customMenu else{return};menu.removeAllItems()
+        let addItem=NSMenuItem(title:"Import cat ZIP...",action:#selector(importCat(_:)),keyEquivalent:"")
+        addItem.target=self;menu.addItem(addItem)
+        for id in (try? library.list()) ?? []{
+            let item=NSMenuItem(title:String(id.prefix(16)),action:#selector(selectCat(_:)),keyEquivalent:"")
+            item.target=self;item.representedObject=id;item.state=id==activeCat ? .on:.off;menu.addItem(item)
+        }
     }
     func add(_ title: String,to menu: NSMenu,action: @escaping () -> Void) {
         let item = NSMenuItem(title:title,action:#selector(invoke(_:)),keyEquivalent:"")
@@ -194,6 +328,23 @@ final class Host: NSObject, NSApplicationDelegate {
             lastFrame = engine.frame.file; view.image = target
         }
     }
+    func pointerDown(_ location:CGFloat){
+        guard interactive,!hidden,!sleeping else{return}
+        pointer=(location,x ?? area()?.minX ?? 0,false)
+        timer?.invalidate();timer=nil
+    }
+    func pointerMove(_ location:CGFloat){
+        guard var p=pointer else{return}
+        let delta=location-p.origin
+        if p.dragged || abs(delta)>=4{p.dragged=true;pointer=p;x=p.start+delta;place()}
+    }
+    func pointerUp(_ location:CGFloat){
+        guard pointer != nil else{return};pointerMove(location)
+        let react=pointer?.dragged==false && !paused
+        pointer=nil
+        if react && engine.react(){transition=nil}
+        refresh()
+    }
     func step() {
         guard let a = area() else { return }
         let right = max(a.minX,a.maxX-width)
@@ -204,9 +355,9 @@ final class Host: NSObject, NSApplicationDelegate {
     }
     func refresh() {
         timer?.invalidate(); timer = nil
-        guard !hidden, !sleeping, area() != nil else { panel?.orderOut(nil); transition = nil; lastState = nil; lastFrame = nil; return }
+        guard !hidden, !sleeping, !(hideFullscreen && fullscreenActive), area() != nil else { pointer=nil;panel?.orderOut(nil); transition = nil; lastState = nil; lastFrame = nil; return }
         place(); if panel?.isVisible == false { panel?.orderFrontRegardless() }
-        if paused { return }
+        if paused || pointer != nil { return }
         last = ProcessInfo.processInfo.systemUptime
         schedule()
     }
@@ -214,6 +365,7 @@ final class Host: NSObject, NSApplicationDelegate {
         let delay = (transition.map { max(1,min(30,$0.duration-$0.elapsed)) } ?? engine.nextDelay)/1000
         let t = Timer(timeInterval:delay,repeats:false) { [weak self] _ in
             guard let self = self else { return }
+            self.diagnosticTicks += 1
             let now = ProcessInfo.processInfo.systemUptime
             let elapsed = now-self.last
             self.last = now
@@ -227,7 +379,7 @@ final class Host: NSObject, NSApplicationDelegate {
         timer = t; RunLoop.main.add(t,forMode:.common)
     }
     func applicationWillTerminate(_ notification: Notification) {
-        timer?.invalidate()
+        timer?.invalidate();fullscreenTimer?.invalidate()
         observers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
         panel?.orderOut(nil)
     }
@@ -240,7 +392,18 @@ do {
     guard let root = Bundle.main.resourceURL?.appendingPathComponent("runtime") else { throw CocoaError(.fileReadNoSuchFile) }
     let manifest = try Manifest.load(root)
     let images = try loadImages(manifest,root:root)
-    if CommandLine.arguments.contains("--self-test") {
+    let library=PetLibrary(root)
+    if CommandLine.arguments.count==3 && CommandLine.arguments[1]=="--validate-pet" {
+        let url=URL(fileURLWithPath:CommandLine.arguments[2])
+        let scratch=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer{try? FileManager.default.removeItem(at:scratch)}
+        let test=PetLibrary(root,root:scratch)
+        let id=try test.importFile(url)
+        try verify(test.current()==nil)
+        try test.select(id);try verify(test.current()?.images.count==110)
+        try test.select("boncuk");try verify(test.current()==nil)
+        print("PASS: custom package decode, import, selection and fallback")
+    } else if CommandLine.arguments.contains("--self-test") {
         try verify(images.count == 110)
         try verify(Engine.autonomousSelfTest(manifest))
         let e = Engine(manifest,rng:{0.5})
@@ -272,6 +435,21 @@ do {
         e.setMode("Demo"); var seen = Set<String>()
         for _ in 0..<3000 { seen.insert(e.state); e.advance(30) {} }
         try verify(seen.count == 8)
+        let reaction=Engine(manifest,rng:{0.5})
+        try verify(reaction.react() && reaction.state=="Seated")
+        for f in manifest.behavior.click_reaction.frames{
+            try verify(reaction.frame.file==String(format:"frames/seated-idle-%02d.png",f.index))
+            try verify(reaction.nextDelay==f.duration_ms)
+            reaction.advance(f.duration_ms){}
+        }
+        try verify(!reaction.interaction)
+        reaction.setMode("Demo");try verify(!reaction.react())
+        reaction.select("Walk");try verify(!reaction.react())
+        try verify(boncuk_cpu_seconds()>=0 && boncuk_peak_rss()>0)
+        try verify(Host.covers(CGRect(x:-1920,y:0,width:1920,height:1080),CGRect(x:-1920,y:0,width:1920,height:1080)))
+        try verify(!Host.covers(CGRect(x:0,y:0,width:1920,height:1040),CGRect(x:0,y:0,width:1920,height:1080)))
+        let oldPrefs=try JSONDecoder().decode(Preferences.self,from:Data("{\"size\":125,\"activity\":\"Calm\",\"paused\":false,\"hidden\":false}".utf8))
+        try verify(oldPrefs.size==125 && oldPrefs.topmost==nil && oldPrefs.hideFullscreen==nil)
         let prefs = Preferences(size:999,activity:"invalid",paused:true,hidden:false).validated()
         try verify(prefs.size == 100 && prefs.activity == "Normal" && prefs.paused)
         let decoded = try JSONDecoder().decode(Preferences.self,from:JSONEncoder().encode(prefs))
@@ -285,7 +463,8 @@ do {
     } else {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        let host = Host(Engine(manifest),images:images)
+        let custom=library.current()
+        let host = Host(Engine(manifest),images:custom?.images ?? images,library:library,activeCat:custom?.id ?? "boncuk")
         app.delegate = host
         app.run()
     }
