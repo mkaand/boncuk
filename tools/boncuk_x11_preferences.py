@@ -6,7 +6,7 @@ import stat
 import tempfile
 
 DEFAULT = {"size": 100, "activity": "Normal", "paused": False,
-           "hidden": False, "topmost": True, "click_reaction": True}
+           "hidden": False, "topmost": True, "click_reaction": True, "hide_fullscreen": False}
 MAX_BYTES = 4096
 
 
@@ -18,7 +18,7 @@ def validated(value):
         p["size"] = value["size"]
     if value.get("activity") in ("Calm", "Normal", "Active"):
         p["activity"] = value["activity"]
-    for key in ("paused", "hidden", "topmost", "click_reaction"):
+    for key in ("paused", "hidden", "topmost", "click_reaction", "hide_fullscreen"):
         if type(value.get(key)) is bool:
             p[key] = value[key]
     return p
@@ -59,7 +59,8 @@ def save(path, value):
 def snapshot(session):
     return validated({"size": session.geometry.size, "activity": session.engine.activity,
                       "paused": session.paused, "hidden": session.manual_hidden,
-                      "topmost": session.topmost, "click_reaction": session.click_reaction})
+                      "topmost": session.topmost, "click_reaction": session.click_reaction,
+                      "hide_fullscreen": session.fullscreen_enabled})
 
 
 def apply(session, value):
@@ -70,3 +71,4 @@ def apply(session, value):
     session.set_click_reaction(p["click_reaction"])
     session.set_paused(p["paused"])
     session.set_hidden(p["hidden"])
+    session.set_fullscreen_enabled(p["hide_fullscreen"])

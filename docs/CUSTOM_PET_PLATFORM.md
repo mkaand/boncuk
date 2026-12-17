@@ -27,3 +27,5 @@ Download Boncuk-Custom-Cat-Template.zip from the release assets. It contains nin
 ## Native character parity candidate
 
 Default Cat: Boncuk remains embedded. Custom imports a prepared portable v1 cat ZIP, validates exact built-in geometry/timing and atlas hashes, and persists selection without network access. Native GNOME accepts a local absolute ZIP path and applies selection after an explicit disable/enable; native macOS uses a file picker and applies after quit/relaunch. X11 launcher enables its local character library. No automatic restart, new runtime dependency, photo generation or OS security bypass. Invalid/missing selection falls back to Boncuk. Platform-specific drag, startup, diagnostics, fullscreen and physical GUI acceptance remain separate; do not claim complete parity yet.
+
+The v0.7.1 candidate extends native custom import to GNOME and AppKit and enables the X11 library on normal launch. No photo generation. The four platform artifacts share one version and release gate.

@@ -26,3 +26,6 @@ A session-only interaction switch enables the pet's rectangular input area for h
 
 ### Diagnostics candidate
 Start/Finish diagnostics reports extension-local callback and texture update rates. GNOME Shell is a shared process; per-extension CPU/RSS is not reported. Startup is the existing extension enablement mechanism.
+
+### Fullscreen candidate
+Mutter's selected-monitor fullscreen signal suspends animation and hides the actor, resuming on exit. Shell chrome stacking is intentionally native, not a Windows-style topmost switch. No compositor configuration change.

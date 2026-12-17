@@ -248,10 +248,18 @@ class QtHost:
             else:
                 raise RuntimeError("system tray unavailable; refusing to start a hidden or unrecoverable overlay")
         if preferences_path is not None:
+            from boncuk_x11_fullscreen import available
+            fullscreen = menu.addAction("Hide during fullscreen")
+            fullscreen.setCheckable(True)
+            fullscreen.setChecked(session.fullscreen_enabled)
+            fullscreen.setEnabled(available())
+            if not available():
+                fullscreen.setText("Hide during fullscreen (requires x11-utils)")
+            fullscreen.toggled.connect(lambda value: change(session.set_fullscreen_enabled,value))
             def reset_preferences():
                 from boncuk_x11_preferences import DEFAULT, apply
                 apply(session, DEFAULT)
-                for action, value in ((pause,False),(top,True),(reaction,True),(hide,False)):
+                for action, value in ((pause,False),(top,True),(reaction,True),(hide,False),(fullscreen,False)):
                     action.blockSignals(True);action.setChecked(value);action.blockSignals(False)
                 persist()
             menu.addAction("Reset preferences",reset_preferences)
@@ -297,6 +305,12 @@ class QtHost:
             now = time.monotonic()*1000
             if now >= self.next_display_refresh:
                 self.session.refresh_displays()
+                if sys.platform.startswith("linux") and self.session.fullscreen_enabled:
+                    from boncuk_x11_fullscreen import detect
+                    screen = next((s for s in self.app.screens() if s.name()==self.session.selected_monitor),self.app.primaryScreen())
+                    if screen:
+                        r=screen.geometry()
+                        self.session.report_fullscreen(detect((r.x(),r.y(),r.width(),r.height())))
                 self.next_display_refresh = now+1000
             snapshot = self.session.tick(now)
             self.diagnostic_ticks += 1

@@ -18,3 +18,6 @@ A session-only interaction switch enables the pet's rectangular input area for h
 
 ### Startup and diagnostics candidate
 Explicit Start at login uses SMAppService.mainApp, subject to system approval; install in Applications. No automatic registration or CI login changes. Start/Finish diagnostics reports process CPU normalized by active logical processors, peak process RSS and callback rate. Physical login/UI acceptance remains unavailable.
+
+### Fullscreen/topmost candidate
+Optional topmost toggle and foreground window geometry heuristic. Poll only when enabled; use window PID/layer/bounds, no titles, screenshots, Accessibility or Screen Recording prompt. Borderless maximized windows may count as fullscreen; Spaces and permission-dependent metadata availability are physically unverified.

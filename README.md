@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.7.0-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.7.1-orange)](VERSION)
 [![Multiplatform CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -47,13 +47,11 @@ The original 40 PNGs remain intact. The shared portable runtime contains nine cl
 
 ## Download and run
 
-**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). The v0.7.0 prerelease candidate is published only after synchronized CI and release packaging pass. Until then, the last tagged preview is [v0.6.0-alpha.4](https://github.com/mkaand/boncuk/tree/v0.6.0-alpha.4).
-
-All four platform packages are available from successful [main CI runs](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml?query=branch%3Amain). These are prerelease previews, not a stable release.
+**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.7.1 is the synchronized development release candidate; v0.7.0 remains available. All four platforms are built from the same canonical version and commit. This is not v1.0 Stable.
 
 | Platform | Preview | Instructions |
 | --- | --- | --- |
-| Windows | Native single-file EXE | Extract ZIP and run Boncuk.exe; no companion asset directory or PowerShell required. [Windows guide](preview/windows/README.md) |
+| Windows | Native single-file EXE | Download the portable EXE directly or extract the Windows ZIP; no companion asset directory or PowerShell required. [Windows guide](preview/windows/README.md) |
 | Linux GNOME 46 (Wayland) | Native GNOME extension | Offline .run installer or ZIP; explicit extension enablement. [GNOME guide](docs/LINUX_GNOME_PREVIEW.md) |
 | Linux X11 | Experimental Qt source preview | X11 session and documented dependencies required. [X11 guide](docs/LINUX_X11_PREVIEW.md) |
 | macOS 13+ | Universal AppKit app (arm64/x86_64) | CI build and native self-test; ad-hoc signed, not notarized. [macOS guide](docs/MACOS_PREVIEW.md) |
@@ -62,7 +60,7 @@ Windows previews are unsigned; inspect SHA-256 and the actual Authenticode statu
 
 ## Custom Cat (development)
 
-**Default Cat: Boncuk** is permanently built in. **Custom** lets users import and select their own compatible animated cat package. Selection takes effect after normal quit and relaunch; a missing or invalid selected package falls back to Boncuk.
+**Default Cat: Boncuk** is permanently built in. **Custom** lets users import and select their own compatible animated cat package. Selection takes effect after normal quit/relaunch (GNOME: disable/enable); a missing or invalid selected package falls back to Boncuk.
 
 The current importer accepts a **prepared portable v1 animation ZIP**, not a ZIP of photographs. It requires nine sprite atlases, matching geometry/timing and manifests with integrity hashes. It does not generate pixel art, animate photographs or send images to an AI service. See [Custom Pet Platform](docs/CUSTOM_PET_PLATFORM.md) for the current package contract.
 
@@ -71,7 +69,11 @@ A downloadable Custom Cat Template ZIP contains synthetic placeholder art and th
 | Feature | Windows WPF | Qt Windows / X11 | GNOME Wayland | macOS |
 | --- | --- | --- | --- | --- |
 | Built-in Boncuk and 8 behaviors | CI PASS | CI PASS | CI PASS | CI PASS |
-| Custom cat ZIP import / selection | CI-validated loader; UI physical test pending | Source host CI PASS | Planned | Planned |
+| Custom cat ZIP import / selection | Implemented | Implemented | Implemented | Implemented |
+| Local settings, positioning and diagnostics | Implemented | Implemented | Implemented (extension counters) | Implemented |
+| Mouse interaction | Implemented | Implemented | Opt-in, physical test pending | Opt-in, physical test pending |
+| Startup | Optional | Optional | Extension enablement | Optional Login Items |
+| Fullscreen | Experimental | Experimental EWMH | Compositor policy | Experimental geometry |
 | Photo-to-pixel-art generation | Planned | Planned | Planned | Planned |
 
 ## Acceptance and limitations
@@ -87,7 +89,7 @@ The frozen experimental Qt build is not distributed as a product until dependenc
 | Windows foundation, performance, shared runtime | Implemented; outstanding acceptance/redistribution items documented |
 | Linux and macOS previews | Implemented; physical acceptance varies |
 | v0.6.x animation and autonomous refinements | Tagged alpha.4, 6/6 CI |
-| v0.7.x Custom Pet Platform | Active; Windows/Qt import merged; GNOME/AppKit and user-friendly character management pending |
+| v0.7.x Custom Pet Platform | Native import across hosts; physical acceptance and user-friendly names pending |
 | Character creation tools | Planned; photos to reviewed pixel art and validated animation package |
 | Sprint 12 / v1.0 Stable | Trusted Windows signing, SmartScreen acceptance, license audit and official release required |
 
@@ -95,7 +97,7 @@ See [development plan](docs/BONCUK_PLAN.md), [changelog](CHANGELOG.md) and [sign
 
 ## Versioning and signing
 
-[VERSION](VERSION) is the shared canonical version. The six-job CI gate covers Windows native, Windows shared host, shared runtime, Linux X11, GNOME Wayland and macOS. Version numbers use MAJOR.MINOR.PATCH without suffixes; GitHub prerelease status denotes preview maturity. Existing tags are immutable. A passing PR does not equal a stable release or physical acceptance.
+[VERSION](VERSION) is the shared canonical version. The six-job CI gate covers Windows native, Windows shared host, shared runtime, Linux X11, GNOME Wayland and macOS. Version numbers use MAJOR.MINOR.PATCH without suffixes; Release notes distinguish development releases from signed v1.0 Stable. Existing tags are immutable. A passing PR does not equal a stable release or physical acceptance.
 
 The stable Windows EXE must have a trusted timestamped Authenticode signature; SmartScreen acceptance is separate. Signing provider selection and artwork/third-party license review remain open. No provider has been approved or configured.
 

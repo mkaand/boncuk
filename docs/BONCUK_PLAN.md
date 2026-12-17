@@ -55,3 +55,5 @@ Parity batch 2: X11 local preferences and positioning added; GNOME/AppKit intera
 Parity batch 3: opt-in, session-local GNOME/AppKit mouse interaction and deterministic click-reaction timing. Physical input acceptance remains pending.
 
 Parity batch 4: opt-in X11 autostart and macOS Login Items, on-demand process diagnostics on X11/macOS and extension-local callback/texture counters on GNOME. OS startup and graphical acceptance are not proven by CI. No system changes without user interaction. Fullscreen/topmost platform differences and final release audit remain open.
+
+Parity batch 5: opt-in X11 EWMH and macOS geometric fullscreen detection, macOS topmost control, GNOME compositor fullscreen timer suspension. GNOME Shell retains its native stacking policy; do not claim identical window semantics. Synchronized v0.7.1 candidate, including direct portable Windows EXE plus existing ZIP. All four platform packages and template must pass CI and release integrity checks before publication. Physical acceptance and signing remain open.

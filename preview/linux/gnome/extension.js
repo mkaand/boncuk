@@ -150,6 +150,7 @@ export default class Boncuk extends Extension {
             menu.addMenuItem(hide);
             this._signals.push([Main.layoutManager,Main.layoutManager.connect('monitors-changed',()=>this._refresh())]);
             this._signals.push([global.display,global.display.connect('workareas-changed',()=>this._refresh())]);
+            this._signals.push([global.display,global.display.connect('in-fullscreen-changed',()=>this._refresh())]);
             this._signals.push([Main.overview,Main.overview.connect('showing',()=>this._refresh())]);
             this._signals.push([Main.overview,Main.overview.connect('hidden',()=>this._refresh())]);
             this._signals.push([Main.sessionMode,Main.sessionMode.connect('updated',()=>this._refresh())]);
@@ -209,10 +210,11 @@ export default class Boncuk extends Extension {
             this._config.replace_contents(new TextEncoder().encode(JSON.stringify(value)+'\n'),null,false,Gio.FileCreateFlags.PRIVATE,null);
         }catch(e){console.warn('Boncuk settings not saved: '+e.message);}
     }
+    _monitorIndex() {
+        return Main.layoutManager.monitors.some(m=>m.index===this._monitor)?this._monitor:Main.layoutManager.primaryIndex;
+    }
     _area() {
-        const monitors=Main.layoutManager.monitors;
-        const index=monitors.some(m=>m.index===this._monitor)?this._monitor:Main.layoutManager.primaryIndex;
-        return Main.layoutManager.getWorkAreaForMonitor(index);
+        return Main.layoutManager.getWorkAreaForMonitor(this._monitorIndex());
     }
     _place() {
         const a=this._area(), w=180*this._size/100, h=132*this._size/100;
@@ -261,7 +263,7 @@ export default class Boncuk extends Extension {
     _refresh() {
         this._stop();
         if(!this._actor)return;
-        const visible=Main.layoutManager.monitors.length>0&&!this._hidden&&!Main.overview.visible&&!Main.sessionMode.isLocked&&!Main.sessionMode.isGreeter;
+        const visible=Main.layoutManager.monitors.length>0&&!global.display.get_monitor_in_fullscreen(this._monitorIndex())&&!this._hidden&&!Main.overview.visible&&!Main.sessionMode.isLocked&&!Main.sessionMode.isGreeter;
         this._actor.visible=visible;
         if(!visible){this._pointer=null;this._transition=null;this._visibleFrame=null;this._lastState=null;this._lastFrame=null;return;}
         this._draw();

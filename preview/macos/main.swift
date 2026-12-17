@@ -39,6 +39,8 @@ struct Preferences: Codable {
     var activity = "Normal"
     var paused = false
     var hidden = false
+    var topmost: Bool? = nil
+    var hideFullscreen: Bool? = nil
     func validated() -> Self {
         var p = self
         if ![75,100,125,150].contains(p.size) { p.size = 100 }
@@ -76,6 +78,10 @@ final class Host: NSObject, NSApplicationDelegate {
     var panel: NSPanel?
     var status: NSStatusItem?
     var timer: Timer?
+    var fullscreenTimer: Timer?
+    var fullscreenActive=false
+    var hideFullscreen=false
+    var topmost=true
     var diagnosticTicks=0
     var diagnosticStart: (time:Double,cpu:Double,ticks:Int)?
     var observers: [NSObjectProtocol] = []
@@ -99,17 +105,18 @@ final class Host: NSObject, NSApplicationDelegate {
            let saved = try? JSONDecoder().decode(Preferences.self,from:data) {
             let p = saved.validated()
             size = CGFloat(p.size); engine.activity = p.activity; paused = p.paused; hidden = p.hidden
+            topmost=p.topmost ?? true;hideFullscreen=p.hideFullscreen ?? false
             engine.setMode("Auto")
         }
     }
     func save() {
-        let p = Preferences(size:Int(size),activity:engine.activity,paused:paused,hidden:hidden).validated()
+        let p = Preferences(size:Int(size),activity:engine.activity,paused:paused,hidden:hidden,topmost:topmost,hideFullscreen:hideFullscreen).validated()
         if let data = try? JSONEncoder().encode(p) { UserDefaults.standard.set(data,forKey:"BoncukPreferences") }
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
         let p = NSPanel(contentRect:.zero,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:true)
         p.backgroundColor = .clear; p.isOpaque = false; p.hasShadow = false
-        p.ignoresMouseEvents = true; p.hidesOnDeactivate = false; p.level = .floating
+        p.ignoresMouseEvents = true; p.hidesOnDeactivate = false; p.level = topmost ? .floating : .normal
         p.collectionBehavior = [.canJoinAllSpaces,.ignoresCycle]
         p.contentView = view; panel = p
         view.pressed={[weak self] x in self?.pointerDown(x)}
@@ -138,9 +145,15 @@ final class Host: NSObject, NSApplicationDelegate {
                 self.x = a.minX+max(0,a.width-self.width)*CGFloat(fraction)
             }
         }
+        let top=NSMenuItem(title:"Always on top",action:#selector(toggleTop(_:)),keyEquivalent:"")
+        top.target=self;top.state=topmost ? .on:.off;menu.addItem(top)
+        let full=NSMenuItem(title:"Hide during fullscreen (experimental)",action:#selector(toggleFullscreen(_:)),keyEquivalent:"")
+        full.target=self;full.state=hideFullscreen ? .on:.off;menu.addItem(full)
         add("Reset preferences",to:menu) { [weak self] in
             guard let self = self else { return }
             self.size = 100; self.engine.activity = "Normal"; self.hidden = false; self.paused = false
+            self.topmost=true;self.panel?.level = .floating;top.state = .on
+            self.hideFullscreen=false;full.state = .off;self.configureFullscreen()
         }
         add("Toggle interaction (session only)",to:menu){[weak self] in
             guard let self=self else{return};self.interactive.toggle();self.pointer=nil
@@ -163,7 +176,46 @@ final class Host: NSObject, NSApplicationDelegate {
             center.addObserver(forName:NSWorkspace.willSleepNotification,object:nil,queue:.main) { [weak self] _ in self?.sleeping = true; self?.refresh() },
             center.addObserver(forName:NSWorkspace.didWakeNotification,object:nil,queue:.main) { [weak self] _ in self?.sleeping = false; self?.refresh() }
         ]
+        configureFullscreen()
         refresh()
+    }
+    @objc func toggleTop(_ sender:NSMenuItem){
+        topmost.toggle();panel?.level = topmost ? .floating:.normal
+        sender.state=topmost ? .on:.off;save();refresh()
+    }
+    @objc func toggleFullscreen(_ sender:NSMenuItem){
+        hideFullscreen.toggle();sender.state=hideFullscreen ? .on:.off
+        save();configureFullscreen();refresh()
+    }
+    func configureFullscreen(){
+        fullscreenTimer?.invalidate();fullscreenTimer=nil;fullscreenActive=false
+        guard hideFullscreen else{return}
+        updateFullscreen()
+        let t=Timer(timeInterval:1,repeats:true){[weak self] _ in self?.updateFullscreen()}
+        t.tolerance=0.1;fullscreenTimer=t;RunLoop.main.add(t,forMode:.common)
+    }
+    static func covers(_ window:CGRect,_ screen:CGRect)->Bool{
+        !window.isEmpty && !screen.isEmpty && window.minX<=screen.minX+2 && window.minY<=screen.minY+2 &&
+        window.maxX>=screen.maxX-2 && window.maxY>=screen.maxY-2
+    }
+    func updateFullscreen(){
+        var active=false
+        if hideFullscreen && !sleeping,
+           let screen=(NSScreen.screens.first(where:{screenID($0)==displayID}) ?? NSScreen.screens.first),
+           let id=screenID(screen),
+           let pid=NSWorkspace.shared.frontmostApplication?.processIdentifier,
+           pid != ProcessInfo.processInfo.processIdentifier,
+           let windows=CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]]{
+            let bounds=CGDisplayBounds(id)
+            for window in windows{
+                guard (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value==pid,
+                      (window[kCGWindowLayer as String] as? NSNumber)?.intValue==0,
+                      let raw=window[kCGWindowBounds as String] as? [String:Any],
+                      let rect=CGRect(dictionaryRepresentation:raw as CFDictionary) else{continue}
+                if Self.covers(rect,bounds){active=true;break}
+            }
+        }
+        if active != fullscreenActive{fullscreenActive=active;refresh()}
     }
     @objc func toggleLogin(_ sender:NSMenuItem){
         let service=SMAppService.mainApp
@@ -303,7 +355,7 @@ final class Host: NSObject, NSApplicationDelegate {
     }
     func refresh() {
         timer?.invalidate(); timer = nil
-        guard !hidden, !sleeping, area() != nil else { pointer=nil;panel?.orderOut(nil); transition = nil; lastState = nil; lastFrame = nil; return }
+        guard !hidden, !sleeping, !(hideFullscreen && fullscreenActive), area() != nil else { pointer=nil;panel?.orderOut(nil); transition = nil; lastState = nil; lastFrame = nil; return }
         place(); if panel?.isVisible == false { panel?.orderFrontRegardless() }
         if paused || pointer != nil { return }
         last = ProcessInfo.processInfo.systemUptime
@@ -327,7 +379,7 @@ final class Host: NSObject, NSApplicationDelegate {
         timer = t; RunLoop.main.add(t,forMode:.common)
     }
     func applicationWillTerminate(_ notification: Notification) {
-        timer?.invalidate()
+        timer?.invalidate();fullscreenTimer?.invalidate()
         observers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
         panel?.orderOut(nil)
     }
@@ -394,6 +446,10 @@ do {
         reaction.setMode("Demo");try verify(!reaction.react())
         reaction.select("Walk");try verify(!reaction.react())
         try verify(boncuk_cpu_seconds()>=0 && boncuk_peak_rss()>0)
+        try verify(Host.covers(CGRect(x:-1920,y:0,width:1920,height:1080),CGRect(x:-1920,y:0,width:1920,height:1080)))
+        try verify(!Host.covers(CGRect(x:0,y:0,width:1920,height:1040),CGRect(x:0,y:0,width:1920,height:1080)))
+        let oldPrefs=try JSONDecoder().decode(Preferences.self,from:Data("{\"size\":125,\"activity\":\"Calm\",\"paused\":false,\"hidden\":false}".utf8))
+        try verify(oldPrefs.size==125 && oldPrefs.topmost==nil && oldPrefs.hideFullscreen==nil)
         let prefs = Preferences(size:999,activity:"invalid",paused:true,hidden:false).validated()
         try verify(prefs.size == 100 && prefs.activity == "Normal" && prefs.paused)
         let decoded = try JSONDecoder().decode(Preferences.self,from:JSONEncoder().encode(prefs))

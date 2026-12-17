@@ -30,3 +30,6 @@ The normal Linux launcher now uses local character and preferences paths (XDG_DA
 
 ### Startup and diagnostics candidate
 Explicit Start at login creates only the matching user-owned XDG desktop entry for this extracted path; refuses collisions. Disable before moving the package. Start/Finish diagnostics measures normalized process CPU, peak RSS and callback rate, no telemetry. CI covers isolated entry creation/removal and arithmetic, not a real login.
+
+### Fullscreen candidate
+Optional Hide during fullscreen uses EWMH active-window state and xwininfo geometry, via installed x11-utils. Missing tools or unknown window status leave the pet visible; no auto-install. Poll only when enabled. Virtual parser tests do not prove desktop behavior.
