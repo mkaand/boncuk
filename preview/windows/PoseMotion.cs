@@ -76,6 +76,32 @@ namespace Boncuk {
             return frames;
         }
 
+        internal static BitmapSource[] SleepFrames(BitmapSource[] source) {
+            if (source.Length != 4) throw new ArgumentException("Expected four sleep poses");
+            var frames = new BitmapSource[8];
+            for (int i=0;i<4;i++) {
+                BitmapSource a = source[i], b = source[(i+1)%4];
+                if (a.PixelWidth != 240 || a.PixelHeight != 176 || b.PixelWidth != 240 || b.PixelHeight != 176)
+                    throw new ArgumentException("Unexpected sleep canvas");
+                byte[] first = Pixels(a), next = Pixels(b), mid = new byte[first.Length];
+                for (int j=0;j<mid.Length;j++) mid[j] = (byte)((first[j]+next[j])/2);
+                var bitmap = BitmapSource.Create(240,176,a.DpiX,a.DpiY,PixelFormats.Pbgra32,null,mid,960);
+                bitmap.Freeze();
+                frames[2*i] = a; frames[2*i+1] = bitmap;
+            }
+            return frames;
+        }
+
+        internal static bool VerifySleep(BitmapSource[] frames) {
+            if (frames.Length != 8) return false;
+            for (int i=0;i<4;i++) {
+                byte[] a = Pixels(frames[2*i]), b = Pixels(frames[(2*i+2)%8]), m = Pixels(frames[2*i+1]);
+                if (!frames[2*i+1].IsFrozen) return false;
+                for (int j=0;j<m.Length;j++) if (m[j] != (a[j]+b[j])/2) return false;
+            }
+            return true;
+        }
+
         internal static bool SelfTest() {
             if (Index(PetState.Stretch,0) != 0 || Index(PetState.Stretch,900) != 6 ||
                 Index(PetState.Stretch,1799) != 11 || Index(PetState.Stretch,1800) != 0 ||
