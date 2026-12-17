@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0-alpha.2
+
+- Increase stretch and belly motion sampling from 12 to 20 frames each across all platform adapters. Keep existing spatial deformation, 1.8 s stretch and 1.5 s belly cycles, original source art and ground anchor. Stretch holds its neutral pose after one cycle. Frame inventory increases to 106. New samples use the existing inverse raster motion model, not newly drawn poses.
+- Extend timing, count and ground invariants in portable and native tests. Physical visual quality and resource impact remain unmeasured.
+
 ## 0.6.0-alpha.1
 
 - Refine sleeping animation across Windows, Linux X11, GNOME Wayland and macOS: eight frames instead of four, 225 ms per frame, preserving the 1.8 s breathing cycle. Insert premultiplied-alpha midpoints between four original poses. No source art or walk cadence changes; portable package now contains 90 frames. Temporal interpolation, not newly drawn anatomical poses.
