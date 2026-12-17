@@ -79,3 +79,23 @@ assert.deepEqual(preferences({size:125,activity:'Calm',hidden:true,paused:true})
 assert.deepEqual(preferences({size:999,activity:'unknown',hidden:'true',paused:1,monitor:7}),{size:100,activity:'Normal',hidden:false,paused:false});
 assert.deepEqual(preferences(null),preferences());
 console.log('PASS: blend endpoints, alpha correctness, invalid input and preference defaults');
+
+const auto = new Engine(data,()=>0.5);
+for(const level of ['Calm','Normal','Active']){
+    auto.setActivity(level);
+    for(const [state,cycle] of Object.entries(data.behavior.auto_cycle_align_ms)){
+        auto.enter(state);
+        assert.equal(auto.duration%cycle,0);
+        const duration=auto.duration;
+        for(let remaining=duration-1;remaining>0;){
+            const dt=Math.min(1000,remaining);auto.advance(dt,()=>{});remaining-=dt;
+        }
+        assert.equal(auto.state,state);
+        auto.advance(1,()=>{});
+        assert.notEqual(auto.state,state);
+    }
+}
+for(const state of Object.keys(data.behavior.auto_next_weights.Seated)){
+    auto.enter(state);auto.enter('Seated');assert.notEqual(auto.next(),state);
+}
+console.log('PASS: autonomous cycle alignment and variety');
