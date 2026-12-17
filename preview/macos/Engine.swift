@@ -103,6 +103,29 @@ final class Engine {
         for (name,weight) in weights { if choice < Double(weight) { return name }; choice -= Double(weight) }
         return weights.last!.key
     }
+    static func autonomousSelfTest(_ data: Manifest) -> Bool {
+        let e = Engine(data,rng:{0.5})
+        for activity in ["Calm","Normal","Active"] {
+            e.activity = activity
+            for (state,cycle) in data.behavior.auto_cycle_align_ms {
+                e.enter(state)
+                guard e.duration.truncatingRemainder(dividingBy:cycle) == 0 else { return false }
+                var remaining = e.duration-1
+                while remaining > 0 {
+                    let dt = min(1000,remaining)
+                    e.advance(dt) {}; remaining -= dt
+                }
+                guard e.state == state else { return false }
+                e.advance(1) {}
+                guard e.state != state else { return false }
+            }
+        }
+        for state in data.behavior.auto_next_weights["Seated"]!.keys {
+            e.enter(state); e.enter("Seated")
+            guard e.next() != state else { return false }
+        }
+        return true
+    }
     var clip: Clip {
         let names = data.states[state]!
         let name = names[names.count == 2 && direction == -1 ? 1 : 0]
