@@ -25,6 +25,7 @@ namespace Boncuk {
                     return 0;
                 }
                 if (args.Length == 2 && args[0] == "--benchmark") return Benchmark.Run(Path.GetFullPath(args[1]));
+                if (args.Length == 2 && args[0] == "--validate-pet") return CustomPet.ValidateFile(args[1]);
                 bool diagnostic = args.Contains("--validate") || args.Contains("--self-test");
                 string fixtureRoot = null;
                 if (args.Length == 3 && diagnostic && args[1] == "--fixture-dir") fixtureRoot = Path.GetFullPath(args[2]);
@@ -40,11 +41,12 @@ namespace Boncuk {
                         return 0;
                     }
                     try {
-                        BitmapSource[] frames = LoadFrames("frames", "", WalkCadence.FrameCount);
-                        var rest = new RestFrames("rest");
+                        var pet = CustomPet.Current();
+                        BitmapSource[] frames = pet == null ? LoadFrames("frames", "", WalkCadence.FrameCount) : pet.Clips["walk-right"];
+                        var rest = pet == null ? new RestFrames("rest") : new RestFrames(pet);
                         Application app = new Application();
                         app.ShutdownMode = ShutdownMode.OnMainWindowClose;
-                        return app.Run(new PetWindow(frames, rest));
+                        return app.Run(new PetWindow(frames, rest, pet));
                     } finally { instance.ReleaseMutex(); }
                 }
             } catch (Exception ex) {
@@ -581,6 +583,7 @@ namespace Boncuk {
         private readonly BitmapSource stretchBase, bellyBase;
         private BitmapSource[] motion;
         private PetState motionState;
+        private readonly CustomPet custom;
         internal RestFrames(string path, string fixtureRoot = null) {
             seated = Program.LoadFrames(path, "seated-", 2, fixtureRoot);
             loaf = Program.LoadFrames(path, "loaf-", 2, fixtureRoot);
@@ -590,6 +593,7 @@ namespace Boncuk {
             groom = PoseMotion.InterleaveMidpoints(Program.LoadFrames(path, "groom-", 4, fixtureRoot));
             box = Program.LoadFrames(path, "box-", 2, fixtureRoot);
         }
+        internal RestFrames(CustomPet pet) { custom = pet; }
         private BitmapSource[] Motion(PetState state) {
             if (motion == null || motionState != state) {
                 motion = PoseMotion.Build(state == PetState.Stretch ? stretchBase : bellyBase, state);
@@ -604,6 +608,11 @@ namespace Boncuk {
             return ok;
         }
         internal BitmapSource Get(PetState state, int index) {
+            if (custom != null) {
+                string clip = state == PetState.Seated ? "seated-idle" : state == PetState.Loaf ? "loaf-idle" :
+                    state == PetState.Sleep ? "sleeping-idle" : state.ToString().ToLowerInvariant();
+                return custom.Clips[clip][index];
+            }
             switch (state) {
                 case PetState.Seated: return seated[index];
                 case PetState.Loaf: return loaf[index];
@@ -631,6 +640,7 @@ namespace Boncuk {
 
     internal sealed class PetWindow : Window {
         private readonly BitmapSource[] frames;
+        private readonly CustomPet custom;
         private readonly RestFrames rest;
         private readonly Behavior behavior = new Behavior(Environment.TickCount);
         private readonly Image sprite;
@@ -661,8 +671,8 @@ namespace Boncuk {
         private Rect cachedArea;
         private readonly Stopwatch displayClock = new Stopwatch();
 
-        internal PetWindow(BitmapSource[] images, RestFrames resting) {
-            frames = images; rest = resting; walkStep = StepWalk;
+        internal PetWindow(BitmapSource[] images, RestFrames resting, CustomPet pet = null) {
+            frames = images; rest = resting; custom = pet; walkStep = StepWalk;
             Title = "Boncuk Preview";
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
@@ -699,6 +709,30 @@ namespace Boncuk {
                 });
             }
             menu.Items.Add(poses);
+            var character = new Forms.ToolStripMenuItem("Character (next launch)");
+            var defaultCat = new Forms.ToolStripMenuItem("Default Cat: Boncuk") { Checked = custom == null };
+            defaultCat.Click += delegate { Dispatcher.BeginInvoke(new Action(() => ChooseCharacter("boncuk"))); };
+            character.DropDownItems.Add(defaultCat);
+            var customCats = new Forms.ToolStripMenuItem("Custom");
+            customCats.DropDownOpening += delegate {
+                customCats.DropDownItems.Clear();
+                customCats.DropDownItems.Add("Import cat ZIP...", null, delegate {
+                    Dispatcher.BeginInvoke(new Action(ImportCharacter));
+                });
+                try {
+                    foreach (string id in CustomPet.Installed()) {
+                        string selected = id;
+                        var item = new Forms.ToolStripMenuItem(id.Substring(0,16)) { Checked = custom != null && custom.Identity == id, ToolTipText = id };
+                        item.Click += delegate { Dispatcher.BeginInvoke(new Action(() => ChooseCharacter(selected))); };
+                        customCats.DropDownItems.Add(item);
+                    }
+                } catch (Exception ex) {
+                    customCats.DropDownItems.Add(new Forms.ToolStripMenuItem(ex.Message) { Enabled = false });
+                }
+            };
+            customCats.DropDownItems.Add(new Forms.ToolStripMenuItem("Import cat ZIP..."));
+            character.DropDownItems.Add(customCats);
+            menu.Items.Add(character);
             hideItem = new Forms.ToolStripMenuItem("Hide Boncuk");
             hideItem.Click += delegate { Dispatcher.BeginInvoke(new Action(ToggleHidden)); };
             menu.Items.Add(hideItem);
@@ -943,6 +977,20 @@ namespace Boncuk {
             ShowPose(); RestartAnimation();
         }
         private void ChangeMode(PetMode mode) { behavior.SetMode(mode); RefreshMode(); }
+        private void ChooseCharacter(string id) {
+            try {
+                CustomPet.Select(id);
+                MessageBox.Show("Selection saved. Quit and reopen Boncuk to apply it.", "Boncuk", MessageBoxButton.OK, MessageBoxImage.Information);
+            } catch (Exception ex) { MessageBox.Show(ex.Message,"Boncuk",MessageBoxButton.OK,MessageBoxImage.Warning); }
+        }
+        private void ImportCharacter() {
+            var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Character ZIP (*.zip)|*.zip", Multiselect = false };
+            if (dialog.ShowDialog() != true) return;
+            try {
+                CustomPet.Import(dialog.FileName);
+                MessageBox.Show("Cat imported. Choose it from Custom to activate it on next launch.", "Boncuk", MessageBoxButton.OK, MessageBoxImage.Information);
+            } catch (Exception ex) { MessageBox.Show(ex.Message,"Boncuk",MessageBoxButton.OK,MessageBoxImage.Warning); }
+        }
         private void SelectPose(PetState state) { behavior.Select(state); RefreshMode(); }
         private bool IsTransitioning { get { return transition != null; } }
         private void AdvanceTransition(double dt) {
@@ -952,7 +1000,7 @@ namespace Boncuk {
             if (transition.Complete) transition = null;
         }
         private void ShowPose() {
-            BitmapSource next = behavior.State == PetState.Walk ? frames[walk.Index] :
+            BitmapSource next = behavior.State == PetState.Walk ? (custom != null && direction < 0 ? custom.Clips["walk-left"][walk.Index] : frames[walk.Index]) :
                 rest.Get(behavior.State, behavior.RestIndex());
             if (displayedState != behavior.State) {
                 // Interrupt from the actual currently displayed raster, not an
