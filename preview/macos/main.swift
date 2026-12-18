@@ -41,10 +41,14 @@ struct Preferences: Codable {
     var hidden = false
     var topmost: Bool? = nil
     var hideFullscreen: Bool? = nil
+    var saverEnabled: Bool? = nil
+    var saverDelayMinutes: Int? = nil
+    var saverKeepAwake: Bool? = nil
     func validated() -> Self {
         var p = self
         if ![75,100,125,150].contains(p.size) { p.size = 100 }
         if !["Calm","Normal","Active"].contains(p.activity) { p.activity = "Normal" }
+        p.saverDelayMinutes = AmbientSaver.validatedDelay(p.saverDelayMinutes)
         return p
     }
 }
@@ -79,6 +83,12 @@ final class Host: NSObject, NSApplicationDelegate {
     var status: NSStatusItem?
     var timer: Timer?
     var fullscreenTimer: Timer?
+    var ambient: AmbientSaver?
+    var saverEnabled=false
+    var saverDelayMinutes=5
+    var saverKeepAwake=false
+    var screensSleeping=false
+    var sessionInactive=false
     var fullscreenActive=false
     var hideFullscreen=false
     var topmost=true
@@ -106,11 +116,12 @@ final class Host: NSObject, NSApplicationDelegate {
             let p = saved.validated()
             size = CGFloat(p.size); engine.activity = p.activity; paused = p.paused; hidden = p.hidden
             topmost=p.topmost ?? true;hideFullscreen=p.hideFullscreen ?? false
+            saverEnabled=p.saverEnabled ?? false;saverDelayMinutes=p.saverDelayMinutes ?? 5;saverKeepAwake=p.saverKeepAwake ?? false
             engine.setMode("Auto")
         }
     }
     func save() {
-        let p = Preferences(size:Int(size),activity:engine.activity,paused:paused,hidden:hidden,topmost:topmost,hideFullscreen:hideFullscreen).validated()
+        let p = Preferences(size:Int(size),activity:engine.activity,paused:paused,hidden:hidden,topmost:topmost,hideFullscreen:hideFullscreen,saverEnabled:saverEnabled,saverDelayMinutes:saverDelayMinutes,saverKeepAwake:saverKeepAwake).validated()
         if let data = try? JSONEncoder().encode(p) { UserDefaults.standard.set(data,forKey:"BoncukPreferences") }
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -119,6 +130,11 @@ final class Host: NSObject, NSApplicationDelegate {
         p.ignoresMouseEvents = true; p.hidesOnDeactivate = false; p.level = topmost ? .floating : .normal
         p.collectionBehavior = [.canJoinAllSpaces,.ignoresCycle]
         p.contentView = view; panel = p
+        ambient=AmbientSaver(pet:p,allowed:{[weak self] in
+            guard let self=self else{return false}
+            return !self.hidden && !self.paused && !self.sleeping && !self.screensSleeping && !self.sessionInactive && !(self.hideFullscreen && self.fullscreenActive) && self.pointer == nil
+        },settings:{[weak self] in (self?.saverEnabled ?? false,self?.saverDelayMinutes ?? 5,self?.saverKeepAwake ?? false)},
+        restoreLevel:{[weak self] in self?.topmost == false ? .normal:.floating})
         view.pressed={[weak self] x in self?.pointerDown(x)}
         view.dragged={[weak self] x in self?.pointerMove(x)}
         view.released={[weak self] x in self?.pointerUp(x)}
@@ -149,11 +165,27 @@ final class Host: NSObject, NSApplicationDelegate {
         top.target=self;top.state=topmost ? .on:.off;menu.addItem(top)
         let full=NSMenuItem(title:"Hide during fullscreen (experimental)",action:#selector(toggleFullscreen(_:)),keyEquivalent:"")
         full.target=self;full.state=hideFullscreen ? .on:.off;menu.addItem(full)
+        let ambientMenu=submenu("Screen Saver Mode (experimental)",menu)
+        let saverSwitch=NSMenuItem(title:"Enabled",action:#selector(toggleSaver(_:)),keyEquivalent:"")
+        saverSwitch.target=self;saverSwitch.state=saverEnabled ? .on:.off;ambientMenu.addItem(saverSwitch)
+        let delayMenu=submenu("Start after inactivity",ambientMenu)
+        for delay in AmbientSaver.delays {
+            let item=NSMenuItem(title:"\(delay) min",action:#selector(selectSaverDelay(_:)),keyEquivalent:"")
+            item.target=self;item.tag=delay;item.state=delay==saverDelayMinutes ? .on:.off;delayMenu.addItem(item)
+        }
+        let awakeItem=NSMenuItem(title:"Keep display awake",action:#selector(toggleSaverAwake(_:)),keyEquivalent:"")
+        awakeItem.target=self;awakeItem.state=saverKeepAwake ? .on:.off;ambientMenu.addItem(awakeItem)
+        let lockItem=NSMenuItem(title:"Lock on exit (use macOS lock screen)",action:nil,keyEquivalent:"")
+        lockItem.isEnabled=false;ambientMenu.addItem(lockItem)
         add("Reset preferences",to:menu) { [weak self] in
             guard let self = self else { return }
             self.size = 100; self.engine.activity = "Normal"; self.hidden = false; self.paused = false
             self.topmost=true;self.panel?.level = .floating;top.state = .on
             self.hideFullscreen=false;full.state = .off;self.configureFullscreen()
+            self.saverEnabled=false;self.saverDelayMinutes=5;self.saverKeepAwake=false
+            saverSwitch.state = .off;awakeItem.state = .off
+            for item in delayMenu.items {item.state=item.tag==5 ? .on:.off}
+            self.ambient?.configure()
         }
         add("Toggle interaction (session only)",to:menu){[weak self] in
             guard let self=self else{return};self.interactive.toggle();self.pointer=nil
@@ -174,10 +206,25 @@ final class Host: NSObject, NSApplicationDelegate {
         let center = NSWorkspace.shared.notificationCenter
         observers = [
             center.addObserver(forName:NSWorkspace.willSleepNotification,object:nil,queue:.main) { [weak self] _ in self?.sleeping = true; self?.refresh() },
-            center.addObserver(forName:NSWorkspace.didWakeNotification,object:nil,queue:.main) { [weak self] _ in self?.sleeping = false; self?.refresh() }
+            center.addObserver(forName:NSWorkspace.didWakeNotification,object:nil,queue:.main) { [weak self] _ in self?.sleeping = false; self?.refresh() },
+            center.addObserver(forName:NSWorkspace.screensDidSleepNotification,object:nil,queue:.main) { [weak self] _ in self?.screensSleeping=true;self?.ambient?.reset() },
+            center.addObserver(forName:NSWorkspace.screensDidWakeNotification,object:nil,queue:.main) { [weak self] _ in self?.screensSleeping=false;self?.refresh() },
+            center.addObserver(forName:NSWorkspace.sessionDidResignActiveNotification,object:nil,queue:.main) { [weak self] _ in self?.sessionInactive=true;self?.ambient?.reset() },
+            center.addObserver(forName:NSWorkspace.sessionDidBecomeActiveNotification,object:nil,queue:.main) { [weak self] _ in self?.sessionInactive=false;self?.refresh() }
         ]
         configureFullscreen()
         refresh()
+    }
+    @objc func toggleSaver(_ sender:NSMenuItem){
+        saverEnabled.toggle();sender.state=saverEnabled ? .on:.off;save();ambient?.configure()
+    }
+    @objc func selectSaverDelay(_ sender:NSMenuItem){
+        saverDelayMinutes=AmbientSaver.validatedDelay(sender.tag)
+        for item in sender.menu?.items ?? [] {item.state=item.tag==saverDelayMinutes ? .on:.off}
+        save();ambient?.configure()
+    }
+    @objc func toggleSaverAwake(_ sender:NSMenuItem){
+        saverKeepAwake.toggle();sender.state=saverKeepAwake ? .on:.off;save();ambient?.configure()
     }
     @objc func toggleTop(_ sender:NSMenuItem){
         topmost.toggle();panel?.level = topmost ? .floating:.normal
@@ -199,6 +246,7 @@ final class Host: NSObject, NSApplicationDelegate {
         window.maxX>=screen.maxX-2 && window.maxY>=screen.maxY-2
     }
     func updateFullscreen(){
+        if ambient?.active == true {return}
         var active=false
         if hideFullscreen && !sleeping,
            let screen=(NSScreen.screens.first(where:{screenID($0)==displayID}) ?? NSScreen.screens.first),
@@ -296,7 +344,7 @@ final class Host: NSObject, NSApplicationDelegate {
         displayID = (sender.representedObject as? NSNumber)?.uint32Value
         x = nil; refresh()
     }
-    func applicationDidChangeScreenParameters(_ notification: Notification) { rebuildDisplays(); refresh() }
+    func applicationDidChangeScreenParameters(_ notification: Notification) { ambient?.reset(); rebuildDisplays(); refresh() }
     func area() -> CGRect? {
         if let id = displayID, let screen = NSScreen.screens.first(where:{screenID($0)==id}) { return screen.visibleFrame }
         return NSScreen.screens.first?.visibleFrame
@@ -354,6 +402,7 @@ final class Host: NSObject, NSApplicationDelegate {
         x = next
     }
     func refresh() {
+        ambient?.configure()
         timer?.invalidate(); timer = nil
         guard !hidden, !sleeping, !(hideFullscreen && fullscreenActive), area() != nil else { pointer=nil;panel?.orderOut(nil); transition = nil; lastState = nil; lastFrame = nil; return }
         place(); if panel?.isVisible == false { panel?.orderFrontRegardless() }
@@ -379,7 +428,7 @@ final class Host: NSObject, NSApplicationDelegate {
         timer = t; RunLoop.main.add(t,forMode:.common)
     }
     func applicationWillTerminate(_ notification: Notification) {
-        timer?.invalidate();fullscreenTimer?.invalidate()
+        ambient?.close();ambient=nil;timer?.invalidate();fullscreenTimer?.invalidate()
         observers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
         panel?.orderOut(nil)
     }
@@ -448,6 +497,7 @@ do {
         try verify(boncuk_cpu_seconds()>=0 && boncuk_peak_rss()>0)
         try verify(Host.covers(CGRect(x:-1920,y:0,width:1920,height:1080),CGRect(x:-1920,y:0,width:1920,height:1080)))
         try verify(!Host.covers(CGRect(x:0,y:0,width:1920,height:1040),CGRect(x:0,y:0,width:1920,height:1080)))
+        try verify(AmbientSaver.validatedDelay(0)==5 && AmbientSaver.validatedDelay(10)==10)
         let oldPrefs=try JSONDecoder().decode(Preferences.self,from:Data("{\"size\":125,\"activity\":\"Calm\",\"paused\":false,\"hidden\":false}".utf8))
         try verify(oldPrefs.size==125 && oldPrefs.topmost==nil && oldPrefs.hideFullscreen==nil)
         let prefs = Preferences(size:999,activity:"invalid",paused:true,hidden:false).validated()

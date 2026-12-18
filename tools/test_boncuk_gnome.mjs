@@ -75,8 +75,8 @@ assert.deepEqual([...blend(a,b,0.5,out)],[255,0,0,128]);
 assert.deepEqual([...blend(a,Uint8Array.of(0,0,255,255),0.5,out)],[128,0,128,255]);
 assert.deepEqual([...blend(Uint8Array.of(1,2,3,0),b,0.5,out)],[0,0,0,0]);
 assert.throws(()=>blend(a,b,NaN,out));
-assert.deepEqual(preferences({size:125,activity:'Calm',hidden:true,paused:true}),{size:125,activity:'Calm',hidden:true,paused:true});
-assert.deepEqual(preferences({size:999,activity:'unknown',hidden:'true',paused:1,monitor:7}),{size:100,activity:'Normal',hidden:false,paused:false});
+assert.deepEqual(preferences({size:125,activity:'Calm',hidden:true,paused:true}),{size:125,activity:'Calm',hidden:true,paused:true,saverEnabled:false,saverDelayMinutes:5,saverKeepAwake:false,saverLockOnExit:false});
+assert.deepEqual(preferences({size:999,activity:'unknown',hidden:'true',paused:1,monitor:7}),{size:100,activity:'Normal',hidden:false,paused:false,saverEnabled:false,saverDelayMinutes:5,saverKeepAwake:false,saverLockOnExit:false});
 assert.deepEqual(preferences(null),preferences());
 console.log('PASS: blend endpoints, alpha correctness, invalid input and preference defaults');
 
@@ -134,3 +134,7 @@ assert(extensionSource.includes("menu.addAction('Quit Boncuk',()=>this._quit())"
 assert(extensionSource.includes("[command,'disable',this.uuid]"));
 assert(extensionSource.includes('child.wait_check_async'));
 console.log('PASS: GNOME Quit dispatch source contract; physical Shell disable/relaunch pending');
+
+const saverPrefs=preferences({saverEnabled:true,saverDelayMinutes:10,saverKeepAwake:true,saverLockOnExit:true});
+assert.deepEqual([saverPrefs.saverEnabled,saverPrefs.saverDelayMinutes,saverPrefs.saverKeepAwake,saverPrefs.saverLockOnExit],[true,10,true,true]);
+assert.equal(preferences({saverDelayMinutes:0}).saverDelayMinutes,5);

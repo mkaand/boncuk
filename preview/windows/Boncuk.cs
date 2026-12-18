@@ -68,7 +68,7 @@ namespace Boncuk {
                     }
                     if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
                         WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
-                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Behavior.TimingSelfTest() || !SpritePixels.SelfTest() || !Transition.SelfTest() || !WalkClock.SelfTest() || !Fullscreen.SelfTest() || !RuntimeSample.SelfTest() || !Preferences.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest() || !PoseMotion.SelfTest() || !rest.VerifyMotion(fixtureRoot == null)) return 1;
+                        Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Behavior.TimingSelfTest() || !SpritePixels.SelfTest() || !Transition.SelfTest() || !WalkClock.SelfTest() || !Fullscreen.SelfTest() || !RuntimeSample.SelfTest() || !Preferences.SelfTest() || !AmbientSaver.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest() || !PoseMotion.SelfTest() || !rest.VerifyMotion(fixtureRoot == null)) return 1;
                     return 0;
                 }
         }
@@ -650,6 +650,7 @@ namespace Boncuk {
         private readonly Action walkStep;
         private readonly ScaleTransform facing = new ScaleTransform(1, 1);
         private readonly DispatcherTimer timer, fullscreenTimer, sampleTimer, areaTimer;
+        private readonly AmbientSaver saver;
         private long animationTicks, spriteUpdates;
         private RuntimeSample sample;
         private string lastReport;
@@ -786,7 +787,10 @@ namespace Boncuk {
             sampleTimer.Tick += delegate { SampleTick(); };
             areaTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
             areaTimer.Tick += delegate { ClampArea(CurrentArea()); };
-            Loaded += delegate { displayClock.Reset(); Rect selected = CurrentArea(); Left = selected.Left; Top = selected.Bottom - Height; RestartAnimation(); UpdateFullscreenPolling(); };
+            saver = new AmbientSaver(this, () => preferences, () => !AnimationSuspended && IsLoaded,
+                message => tray.ShowBalloonTip(5000,"Boncuk",message,Forms.ToolTipIcon.Warning));
+            Loaded += delegate { saver.Configure(); displayClock.Reset(); Rect selected = CurrentArea(); Left = selected.Left; Top = selected.Bottom - Height; RestartAnimation(); UpdateFullscreenPolling(); };
+            Closing += delegate { saver.Dispose(); };
             Closed += delegate { StopMeasurement(); timer.Stop(); areaTimer.Stop(); fullscreenTimer.Stop(); tray.Visible = false; tray.Dispose(); menu.Dispose(); pawIcon.Dispose(); };
         }
 
@@ -878,7 +882,7 @@ namespace Boncuk {
 
         private void OpenSettings() {
             if (settingsOpen) return;
-            settingsOpen = true; RestartAnimation();
+            settingsOpen = true; saver.Stop(false); RestartAnimation();
             try {
                 var dialog = new SettingsWindow(preferences);
                 if (dialog.ShowDialog() == true) {
@@ -898,7 +902,7 @@ namespace Boncuk {
                     Left = Math.Max(area.Left, Math.Min(Math.Max(area.Left, area.Right - Width), center - Width / 2));
                     Top = area.Bottom - Height;
                 }
-            } finally { settingsOpen = false; RestartAnimation(); UpdateFullscreenPolling(); }
+            } finally { settingsOpen = false; RestartAnimation(); UpdateFullscreenPolling(); saver.Configure(); }
         }
 
         private void ApplyVisibility() {
@@ -913,6 +917,7 @@ namespace Boncuk {
             hideItem.Text = hidden ? "Show Boncuk" : "Hide Boncuk";
         }
         private void CheckFullscreen() {
+            if (saver != null && saver.Active) return;
             bool next = preferences.HideInFullscreen && !hidden && !settingsOpen && !pointerDown && Fullscreen.Detect(preferences.Monitor);
             if (next == autoHidden) return;
             autoHidden = next; ApplyVisibility();
@@ -1023,6 +1028,7 @@ namespace Boncuk {
         private bool AnimationSuspended { get { return paused || hidden || autoHidden || pointerDown || settingsOpen; } }
         private void RestartAnimation() {
             if (!IsLoaded) return;
+            if (saver != null && AnimationSuspended) saver.Stop(false);
             clock.Restart();
             if (hidden || autoHidden) areaTimer.Stop();
             else if (!areaTimer.IsEnabled) areaTimer.Start();

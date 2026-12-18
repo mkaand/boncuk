@@ -6,7 +6,8 @@ import stat
 import tempfile
 
 DEFAULT = {"size": 100, "activity": "Normal", "paused": False,
-           "hidden": False, "topmost": True, "click_reaction": True, "hide_fullscreen": False}
+           "hidden": False, "topmost": True, "click_reaction": True, "hide_fullscreen": False,
+           "saver_enabled": False, "saver_delay_minutes": 5, "saver_keep_awake": False, "saver_lock_on_exit": False}
 MAX_BYTES = 4096
 
 
@@ -18,7 +19,9 @@ def validated(value):
         p["size"] = value["size"]
     if value.get("activity") in ("Calm", "Normal", "Active"):
         p["activity"] = value["activity"]
-    for key in ("paused", "hidden", "topmost", "click_reaction", "hide_fullscreen"):
+    if type(value.get("saver_delay_minutes")) is int and value["saver_delay_minutes"] in (1, 3, 5, 10, 15, 30):
+        p["saver_delay_minutes"] = value["saver_delay_minutes"]
+    for key in ("paused", "hidden", "topmost", "click_reaction", "hide_fullscreen", "saver_enabled", "saver_keep_awake", "saver_lock_on_exit"):
         if type(value.get(key)) is bool:
             p[key] = value[key]
     return p
@@ -56,8 +59,8 @@ def save(path, value):
         tmp.unlink(missing_ok=True)
 
 
-def snapshot(session):
-    return validated({"size": session.geometry.size, "activity": session.engine.activity,
+def snapshot(session, ambient=None):
+    return validated({**(ambient or {}),"size": session.geometry.size, "activity": session.engine.activity,
                       "paused": session.paused, "hidden": session.manual_hidden,
                       "topmost": session.topmost, "click_reaction": session.click_reaction,
                       "hide_fullscreen": session.fullscreen_enabled})

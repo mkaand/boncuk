@@ -26,6 +26,17 @@ class X11PreferencesTest(unittest.TestCase):
                 self.assertEqual(load(p), DEFAULT)
                 self.assertEqual(p.read_bytes(), raw)
 
+    def test_ambient_preferences(self):
+        self.assertFalse(DEFAULT["saver_enabled"])
+        self.assertFalse(DEFAULT["saver_keep_awake"])
+        self.assertFalse(DEFAULT["saver_lock_on_exit"])
+        self.assertEqual(validated({"saver_delay_minutes":0})["saver_delay_minutes"],5)
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"preferences.json"
+            chosen=dict(DEFAULT,saver_enabled=True,saver_delay_minutes=10,saver_lock_on_exit=True)
+            save(path,chosen)
+            self.assertEqual(load(path),chosen)
+
     def test_partial_values(self):
         self.assertEqual(validated({"size":75,"hidden":True,"activity":"Calm","topmost":"false"}),
                          dict(DEFAULT,size=75,hidden=True,activity="Calm"))
