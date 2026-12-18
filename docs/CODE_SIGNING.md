@@ -30,3 +30,5 @@ No unsigned Windows EXE may be called the stable v1.0 release. Require a publicl
 Microsoft states that OV/EV signatures do not guarantee instant reputation; Store-distributed apps avoid SmartScreen download warnings. https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation
 
 2026-12-17: Owner submitted SignPath Foundation application; provider approval remains pending.
+
+2026-12-18 owner direction: SignPath Foundation application rejected for insufficient public visibility; this is not a technical acceptance failure. Continue unsigned development and preview work without waiting for signing. Do not spend money or enroll in a provider without separate approval. Windows trusted Authenticode and Linux release provenance/signing remain optional investigation priorities for development; macOS Developer ID signing is not expected by the owner. Microsoft Store is not prioritized. The existing published releases stay unchanged. The final v1.0 stable signing/SmartScreen gate is to be explicitly revisited before stable publication; do not claim an unsigned binary is signed or a SmartScreen pass.

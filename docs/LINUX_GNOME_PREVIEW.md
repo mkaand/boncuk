@@ -33,3 +33,9 @@ Mutter's selected-monitor fullscreen signal suspends animation and hides the act
 ### v0.7.2 Character menu fix
 
 OP-012 on GNOME 46 reproduced the nested Custom submenu closing before Import appeared. Character (next enable) now contains Default Cat: Boncuk, Import cat ZIP... and a flat list of imported IDs. The character section is built on enable and refreshed after a successful import, not on menu opening. Select the imported ID directly in Character, then disable/enable the extension. Source-level regression guard is not a live Shell test. Physical retest of import and default recovery is required.
+
+### OP-014 application lifecycle candidate
+
+The .run installer registers a Boncuk application-menu entry and its icon in the user XDG data directory after installing the extension. It does not enable the extension or modify other applications' startup preferences. The panel menu's **Quit Boncuk** asks GNOME to disable this extension; Shell then runs its existing cleanup. The Boncuk indicator disappears. Open **Boncuk** from the desktop's application menu to enable the extension again. Because Quit disables the extension, it also remains disabled across login until explicitly re-enabled. Manual ZIP installations do not register the launcher; use Extensions or the generated .run installer. No independent background service or GNOME restart is required.
+
+To remove the launcher and icon when uninstalling, remove these two Boncuk-specific files from the user XDG data directory: `applications/boncuk-gnome46.desktop` and `icons/hicolor/scalable/apps/boncuk-gnome46.svg`. Test menu visibility, Quit, relaunch, preference retention and session persistence on physical GNOME 46 before acceptance.
