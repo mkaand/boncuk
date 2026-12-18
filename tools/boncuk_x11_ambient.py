@@ -2,12 +2,14 @@
 
 XScreenSaver gives global idle time without a keyboard hook. Logind is used
 only for session lock state and an explicitly selected lock-on-exit action.
-Display-awake is deliberately unavailable until a safe display-only inhibitor
-is verified for the running desktop.
+XScreenSaverSuspend is a client-scoped X11 saver/DPMS inhibitor.
+Only offer it on a recognized GNOME session whose normal automatic lock is
+already disabled, since it may also delay a locker relying on X server events.
 """
 import ctypes as C
 from ctypes.util import find_library
 import shutil
+import os
 import subprocess
 import time
 
@@ -28,12 +30,20 @@ class X11Idle:
         self.xlib.XDefaultRootWindow.argtypes = [C.c_void_p]
         self.xlib.XDefaultRootWindow.restype = C.c_ulong
         self.xlib.XCloseDisplay.argtypes = [C.c_void_p]
+        self.xlib.XFlush.argtypes = [C.c_void_p]
+        self.xss.XScreenSaverQueryVersion.argtypes = [C.c_void_p,C.POINTER(C.c_int),C.POINTER(C.c_int)]
+        self.xss.XScreenSaverQueryVersion.restype = C.c_int
+        self.xss.XScreenSaverSuspend.argtypes = [C.c_void_p,C.c_int]
+        self.xss.XScreenSaverSuspend.restype = None
+        self.awake = False
         self.xss.XScreenSaverQueryInfo.argtypes = [C.c_void_p, C.c_ulong, C.POINTER(self.Info)]
         self.xss.XScreenSaverQueryInfo.restype = C.c_int
         self.display = self.xlib.XOpenDisplay(None)
         if not self.display:
             raise RuntimeError("Cannot open X11 display")
         self.root = self.xlib.XDefaultRootWindow(self.display)
+        major,minor=C.c_int(),C.c_int()
+        self.can_suspend=bool(self.xss.XScreenSaverQueryVersion(self.display,C.byref(major),C.byref(minor))) and (major.value,minor.value)>=(1,1)
 
     def idle_ms(self):
         info = self.Info()
@@ -41,8 +51,19 @@ class X11Idle:
             raise RuntimeError("XScreenSaver idle query unavailable")
         return info.idle
 
+    def set_awake(self, value):
+        value=bool(value)
+        if value == self.awake:
+            return
+        if not self.can_suspend:
+            raise RuntimeError("X11 server does not support temporary saver inhibition")
+        self.xss.XScreenSaverSuspend(self.display, int(value))
+        self.xlib.XFlush(self.display)
+        self.awake=value
+
     def close(self):
         if self.display:
+            if self.awake:self.set_awake(False)
             self.xlib.XCloseDisplay(self.display)
             self.display = None
 
@@ -83,6 +104,8 @@ class AmbientSaver:
         self.next_lock_check = 0
         self.session_locked = None
         self.loginctl = shutil.which("loginctl")
+        self.gsettings = shutil.which("gsettings")
+        self.known_gnome = "GNOME" in os.environ.get("XDG_CURRENT_DESKTOP","").upper().split(":")
         self.timer = QTimer()
         self.timer.setInterval(250)
         self.timer.timeout.connect(self.poll)
@@ -90,6 +113,17 @@ class AmbientSaver:
     @property
     def active(self):
         return bool(self.windows)
+
+    def can_keep_awake(self):
+        # Do not change settings or infer an unrecognized desktop's lock policy.
+        if not self.known_gnome or not self.gsettings:
+            return False
+        try:
+            r=subprocess.run([self.gsettings,"get","org.gnome.desktop.screensaver","lock-enabled"],
+                             capture_output=True,text=True,timeout=0.5,check=False)
+            return r.returncode==0 and r.stdout.strip()=="false"
+        except (OSError, subprocess.TimeoutExpired):
+            return False
 
     def lock_hint(self):
         if not self.loginctl:
@@ -118,7 +152,7 @@ class AmbientSaver:
             self.last_idle = None
             self.blocked = False
             self.timer.start()
-        except (OSError, RuntimeError) as error:
+        except (OSError, RuntimeError, AttributeError) as error:
             self.report("Screen Saver Mode unavailable: " + str(error))
 
     def poll(self):
@@ -135,6 +169,8 @@ class AmbientSaver:
             if (self.active or idle >= self.preferences["saver_delay_minutes"] * 60000) and now >= self.next_lock_check:
                 self.session_locked = self.lock_hint()
                 self.next_lock_check = now + 1
+                if self.idle.awake and not self.can_keep_awake():
+                    self.idle.set_awake(False)
             if self.active:
                 if not allowed or self.session_locked is not False:
                     self.stop(False)
@@ -181,11 +217,16 @@ class AmbientSaver:
             if visible:
                 overlay.show()
             overlay.raise_()
+            if self.preferences["saver_keep_awake"]:
+                if self.idle and self.idle.can_suspend and self.can_keep_awake():
+                    self.idle.set_awake(True)
+                else:self.report("Display awake unavailable with the current X11 lock policy; system timeout preserved.")
         finally:
             if visible and not overlay.isVisible():
                 overlay.show()
 
     def stop(self, activity):
+        if self.idle and self.idle.awake:self.idle.set_awake(False)
         if not self.windows:
             return
         windows, self.windows = self.windows, []

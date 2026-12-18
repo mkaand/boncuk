@@ -291,8 +291,15 @@ class QtHost:
                 a.setChecked(delay==self.ambient_prefs["saver_delay_minutes"])
                 a.triggered.connect(lambda checked=False, d=delay:set_saver("saver_delay_minutes",d))
                 delay_actions[delay]=a
-            awake=saver_menu.addAction("Keep display awake (not available on X11 yet)")
-            awake.setEnabled(False)
+            awake=saver_menu.addAction("Keep display awake")
+            awake.setCheckable(True);awake.setChecked(self.ambient_prefs["saver_keep_awake"])
+            def update_awake():
+                available=bool(self.ambient and self.ambient.can_keep_awake())
+                awake.setEnabled(available)
+                awake.setText("Keep display awake" if available else "Keep display awake (lock policy unavailable)")
+            update_awake()
+            saver_menu.aboutToShow.connect(update_awake)
+            awake.toggled.connect(lambda value:set_saver("saver_keep_awake",value))
             lock=saver_menu.addAction("Lock session on exit (logind)")
             lock.setCheckable(True);lock.setChecked(self.ambient_prefs["saver_lock_on_exit"])
             lock.setEnabled(bool(self.ambient and self.ambient.loginctl))
@@ -307,6 +314,7 @@ class QtHost:
                 saver_enabled.blockSignals(True);saver_enabled.setChecked(False);saver_enabled.blockSignals(False)
                 delay_actions[5].setChecked(True)
                 lock.blockSignals(True);lock.setChecked(False);lock.blockSignals(False)
+                awake.blockSignals(True);awake.setChecked(False);awake.blockSignals(False)
                 if self.ambient:self.ambient.configure()
                 persist()
             menu.addAction("Reset preferences",reset_preferences)
@@ -450,6 +458,17 @@ def main():
                 apply(session,load(args.preferences))
                 assert session.geometry.size==125 and session.paused and session.engine.activity=="Active"
             if linux:
+                # Virtual XCB session: validate native idle query and the
+                # reversible Xss assertion on this private X server only.
+                from boncuk_x11_ambient import X11Idle
+                idle_probe=X11Idle()
+                try:
+                    assert idle_probe.idle_ms()>=0
+                    if idle_probe.can_suspend:
+                        idle_probe.set_awake(True);assert idle_probe.awake
+                        idle_probe.set_awake(False);assert not idle_probe.awake
+                finally:
+                    idle_probe.close()
                 assert host.controls is not None and host.controls.isVisible()
                 session.set_hidden(True)
                 assert host.controls.isVisible()
