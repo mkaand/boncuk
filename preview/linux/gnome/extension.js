@@ -168,8 +168,24 @@ export default class Boncuk extends Extension {
                 pause.setToggleState(false);hide.setToggleState(false);
                 this._save();this._refresh();
             });
+            menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+            menu.addAction('Quit Boncuk',()=>this._quit());
             this._refresh();
         } catch(e) { this.disable(); throw e; }
+    }
+    _quit() {
+        // Request disable through GNOME's own extension-management interface.
+        // Do not modify the enabled-extensions list ourselves; Shell owns cleanup.
+        // Run asynchronously: this action is inside Shell's menu callback.
+        try {
+            const command=GLib.find_program_in_path('gnome-extensions');
+            if(!command)throw Error('GNOME extension manager unavailable');
+            const child=Gio.Subprocess.new([command,'disable',this.uuid],Gio.SubprocessFlags.NONE);
+            child.wait_check_async(null,(proc,result)=>{
+                try{proc.wait_check_finish(result);}
+                catch(e){Main.notify('Boncuk','Could not quit: '+e.message);}
+            });
+        } catch(e) { Main.notify('Boncuk','Could not quit: '+e.message); }
     }
     _setInteraction(enabled){
         if(!this._actor||this._interactive===enabled)return;

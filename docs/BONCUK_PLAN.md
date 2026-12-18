@@ -60,3 +60,9 @@ Parity batch 5: opt-in X11 EWMH and macOS geometric fullscreen detection, macOS 
 
 
 Owner-approved BUG-012 hotfix (2026-12-17): v0.7.1 Windows OP-010 8/8 PASS, clean Sandbox starts but Edge trust warning observed; GNOME clean install PASS and OP-012 10/12 PASS (Custom Cat nested menu FAIL, default recovery PENDING). Fix only GNOME character menu, synchronize all packages at v0.7.2 with seven PR checks and full main release gate. Preserve older releases. Sprint 12 remains on hold pending trusted signing approval. GNOME physical retest required; macOS physical test unavailable.
+
+2026-12-18 owner direction: OP-013 physical GNOME v0.7.2 acceptance PASS (menu/startup, import dialog, custom cat, default recovery); combined GNOME acceptance PASS. Windows OP-010 v0.7.1 8/8 PASS; Sandbox started with Edge download warning and no observed SmartScreen execution warning. SignPath Foundation rejected the application on public-visibility grounds. Continue unsigned development; signing must not block feature development. No macOS signing expectation. Revisit the final stable release signature gate separately before publishing v1.0. Keep existing release tags/assets unchanged.
+
+Pre-Sprint-12 expansion, synchronized v0.8.0 target (publication needs separate authorization):
+- OP-014: Quit/relaunch lifecycle, including native GNOME application menu launcher. Audit existing Windows, X11, macOS tray/menu Quit and normal relaunch.
+- OP-015: optional cross-platform Screen Saver Mode; see [Screen Saver Mode contract](SCREEN_SAVER_MODE.md). Ports to Windows WPF, Linux X11, GNOME 46 and macOS AppKit; do not claim physical parity from virtual CI.

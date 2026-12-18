@@ -1,6 +1,7 @@
 """Wrap an existing CI extension ZIP in a local, explicit installer.
 
 No internet, sudo, shell restart, version-validation bypass or auto-enable.
+Registers a per-user application menu launcher after successful extension install.
 """
 import argparse
 import base64
@@ -46,8 +47,33 @@ if [[ ! "$version" =~ ^GNOME\\ Shell\\ 46([.]|$) ]]; then
 fi
 if [[ "$(id -u)" == 0 ]]; then echo 'Do not run as root.' >&2; exit 1; fi
 gnome-extensions install --force "$package"
+# XDG_DATA_HOME is user-owned; use a desktop entry with no shell command or
+# user-supplied Exec argument. Preserve an existing extension enabled state.
+data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+if [[ "$data_home" != /* ]]; then
+  echo 'Boncuk installed, but XDG_DATA_HOME must be absolute to register the launcher.' >&2; exit 1
+fi
+icon="$data_home/gnome-shell/extensions/boncuk@mkaand.github.io/icon.svg"
+if [[ ! -f "$icon" ]]; then
+  echo 'Boncuk installed, but installed icon was not found; launcher not registered.' >&2; exit 1
+fi
+mkdir -p -- "$data_home/applications" "$data_home/icons/hicolor/scalable/apps"
+install -m 0644 -- "$icon" "$data_home/icons/hicolor/scalable/apps/boncuk-gnome46.svg"
+cat > "$tmp/boncuk-gnome46.desktop" <<'BONCUK_DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Boncuk
+Comment=Start Boncuk desktop companion (GNOME 46)
+Exec=gnome-extensions enable boncuk@mkaand.github.io
+TryExec=gnome-extensions
+Icon=boncuk-gnome46
+Terminal=false
+Categories=Utility;
+StartupNotify=false
+BONCUK_DESKTOP
+install -m 0644 -- "$tmp/boncuk-gnome46.desktop" "$data_home/applications/boncuk-gnome46.desktop"
 echo 'Boncuk installed. Save work and log out/in when convenient to load the new code.'
-echo 'Existing enabled state is not changed by this script. If needed, enable Boncuk in Extensions.'
+echo 'Existing enabled state is not changed by this script. Open Boncuk from the application menu, or enable it in Extensions.'
 """
     output.write_text(script, encoding="utf-8")
     return output

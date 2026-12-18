@@ -128,3 +128,9 @@ assert(!characterMenu.includes('open-state-changed'));
 assert(extensionSource.includes('this._pets.import(path);this._rebuildCats?.()'));
 assert(extensionSource.includes('this._rebuildCats=null;this._pets=null;'));
 console.log('PASS: flat Character menu source contract and import refresh; physical Shell interaction pending');
+
+// Quit invokes GNOME's extension lifecycle, not a process kill or hidden actor.
+assert(extensionSource.includes("menu.addAction('Quit Boncuk',()=>this._quit())"));
+assert(extensionSource.includes("[command,'disable',this.uuid]"));
+assert(extensionSource.includes('child.wait_check_async'));
+console.log('PASS: GNOME Quit dispatch source contract; physical Shell disable/relaunch pending');
