@@ -9,6 +9,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Engine} from './engine.js';
+import {AmbientSaver} from './ambient.js';
 import {blend} from './pixels.js';
 import {preferences} from './preferences.js';
 import {diagnosticSummary} from './diagnostics.js';
@@ -149,7 +150,37 @@ export default class Boncuk extends Extension {
             const hide=new PopupMenu.PopupSwitchMenuItem('Hide',this._hidden);
             hide.connect('toggled',(_,v)=>{this._hidden=v;this._save();this._refresh();});
             menu.addMenuItem(hide);
-            this._signals.push([Main.layoutManager,Main.layoutManager.connect('monitors-changed',()=>this._refresh())]);
+            try{this._ambient=new AmbientSaver(this._actor,()=>this._prefs,()=>this._actor?.visible&&!this._paused&&!this._pointer&&!this._catDialog&&
+                !Main.overview.visible&&!Main.sessionMode.isLocked&&!Main.sessionMode.isGreeter&&
+                !Main.layoutManager.monitors.some(m=>global.display.get_monitor_in_fullscreen(m.index)));}
+            catch(e){this._ambient=null;console.warn("Boncuk ambient unavailable: "+e.message);}
+            const saverMenu=new PopupMenu.PopupSubMenuMenuItem('Screen Saver Mode (experimental)');
+            menu.addMenuItem(saverMenu);
+            const saverEnabled=new PopupMenu.PopupSwitchMenuItem('Enabled',this._prefs.saverEnabled);
+            const saverAwake=new PopupMenu.PopupSwitchMenuItem('Keep display awake',this._prefs.saverKeepAwake);
+            const saverLock=new PopupMenu.PopupSwitchMenuItem('Lock session on exit',this._prefs.saverLockOnExit);
+            const updateSaver=()=>{this._save();this._ambient?.configure();};
+            saverEnabled.setSensitive(!!this._ambient);
+            saverEnabled.connect('toggled',(_,v)=>{this._prefs.saverEnabled=v;updateSaver();});
+            saverAwake.connect('toggled',(_,v)=>{this._prefs.saverKeepAwake=v;updateSaver();});
+            saverLock.connect('toggled',(_,v)=>{this._prefs.saverLockOnExit=v;updateSaver();});
+            saverMenu.menu.addMenuItem(saverEnabled);
+            const delayItems=[];
+            const syncDelay=()=>{for(const [delay,item] of delayItems)item.setOrnament(delay===this._prefs.saverDelayMinutes?PopupMenu.Ornament.DOT:PopupMenu.Ornament.NONE);};
+            saverMenu.menu.addMenuItem(new PopupMenu.PopupMenuItem('Start after inactivity',{reactive:false,can_focus:false}));
+            for(const delay of [1,3,5,10,15,30]){
+                const item=saverMenu.menu.addAction(delay+' min',()=>{this._prefs.saverDelayMinutes=delay;syncDelay();updateSaver();});
+                delayItems.push([delay,item]);
+            }
+            syncDelay();
+            saverMenu.menu.addMenuItem(saverAwake);saverMenu.menu.addMenuItem(saverLock);
+            saverMenu.menu.connect('open-state-changed',(_,open)=>{
+                if(!open||!this._ambient)return;
+                saverAwake.setSensitive(this._ambient.canKeepAwake);
+                saverAwake.label.text=this._ambient.canKeepAwake?'Keep display awake':'Keep display awake (automatic lock enabled)';
+                saverLock.setSensitive(this._ambient.canLock);
+            });
+            this._signals.push([Main.layoutManager,Main.layoutManager.connect('monitors-changed',()=>{this._ambient?.reset();this._refresh();})]);
             this._signals.push([global.display,global.display.connect('workareas-changed',()=>this._refresh())]);
             this._signals.push([global.display,global.display.connect('in-fullscreen-changed',()=>this._refresh())]);
             this._signals.push([Main.overview,Main.overview.connect('showing',()=>this._refresh())]);
@@ -166,6 +197,9 @@ export default class Boncuk extends Extension {
             menu.addAction('Reset preferences',()=>{
                 this._size=100;this._engine.setActivity('Normal');this._paused=false;this._hidden=false;
                 pause.setToggleState(false);hide.setToggleState(false);
+                this._prefs.saverEnabled=false;this._prefs.saverDelayMinutes=5;this._prefs.saverKeepAwake=false;this._prefs.saverLockOnExit=false;
+                saverEnabled.setToggleState(false);saverAwake.setToggleState(false);saverLock.setToggleState(false);syncDelay();
+                this._ambient?.configure();
                 this._save();this._refresh();
             });
             menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
@@ -223,7 +257,7 @@ export default class Boncuk extends Extension {
     }
     _save() {
         try{
-            const value=preferences({size:this._size,activity:this._engine.activity,paused:this._paused,hidden:this._hidden});
+            const value=preferences({...this._prefs,size:this._size,activity:this._engine.activity,paused:this._paused,hidden:this._hidden});
             this._config.replace_contents(new TextEncoder().encode(JSON.stringify(value)+'\n'),null,false,Gio.FileCreateFlags.PRIVATE,null);
         }catch(e){console.warn('Boncuk settings not saved: '+e.message);}
     }
@@ -282,6 +316,7 @@ export default class Boncuk extends Extension {
         if(!this._actor)return;
         const visible=Main.layoutManager.monitors.length>0&&!global.display.get_monitor_in_fullscreen(this._monitorIndex())&&!this._hidden&&!Main.overview.visible&&!Main.sessionMode.isLocked&&!Main.sessionMode.isGreeter;
         this._actor.visible=visible;
+        this._ambient?.configure();
         if(!visible){this._pointer=null;this._transition=null;this._visibleFrame=null;this._lastState=null;this._lastFrame=null;return;}
         this._draw();
         if(this._paused||this._pointer)return;
@@ -304,6 +339,7 @@ export default class Boncuk extends Extension {
         });
     }
     disable() {
+        this._ambient?.destroy();this._ambient=null;
         this._stop();this._pointer=null;this._interactive=false;this._diagStart=null;
         if(this._catDialog){this._catDialog.destroy();this._catDialog=null;}
         this._rebuildCats=null;this._pets=null;

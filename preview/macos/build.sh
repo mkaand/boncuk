@@ -43,7 +43,7 @@ trap 'rm -rf -- "$scratch"' EXIT
 for arch in arm64 x86_64; do
     clang -arch "$arch" -mmacosx-version-min=13.0 -O2 -c "$repo/preview/macos/ZipInflate.c" -o "$scratch/ZipInflate-$arch.o"
     swiftc -O -target "$arch-apple-macosx13.0" -import-objc-header "$repo/preview/macos/ZipInflate.h" \
-        "$repo/preview/macos/Engine.swift" "$repo/preview/macos/CustomPet.swift" "$repo/preview/macos/main.swift" "$scratch/ZipInflate-$arch.o" -lz -o "$scratch/Boncuk-$arch"
+        "$repo/preview/macos/Engine.swift" "$repo/preview/macos/CustomPet.swift" "$repo/preview/macos/AmbientSaver.swift" "$repo/preview/macos/main.swift" "$scratch/ZipInflate-$arch.o" -framework IOKit -lz -o "$scratch/Boncuk-$arch"
 done
 lipo -create "$scratch/Boncuk-arm64" "$scratch/Boncuk-x86_64" -output "$app/Contents/MacOS/Boncuk"
 lipo "$app/Contents/MacOS/Boncuk" -verify_arch arm64 x86_64

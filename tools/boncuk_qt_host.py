@@ -78,6 +78,9 @@ class ControlWindow(QWidget):
         self.setWindowTitle("Boncuk Controls")
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel("Boncuk • Linux X11 preview"))
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        layout.addWidget(self.status)
         actions = QPushButton("Boncuk menu")
         actions.setMenu(menu)
         layout.addWidget(actions)
@@ -102,6 +105,8 @@ class QtHost:
         self.controls = None
         self.session = None
         self.next_display_refresh = 0
+        self.ambient = None
+        self.ambient_prefs = {}
         self.diagnostic_ticks = 0
         self.diagnostic_start = None
 
@@ -145,7 +150,7 @@ class QtHost:
             if preferences_path is not None:
                 from boncuk_x11_preferences import save, snapshot
                 try:
-                    save(preferences_path, snapshot(session))
+                    save(preferences_path, snapshot(session, self.ambient_prefs))
                 except (OSError, ValueError) as error:
                     QMessageBox.warning(self.overlay, "Boncuk preferences", str(error))
         def change(fn, value):
@@ -256,11 +261,61 @@ class QtHost:
             if not available():
                 fullscreen.setText("Hide during fullscreen (requires x11-utils)")
             fullscreen.toggled.connect(lambda value: change(session.set_fullscreen_enabled,value))
+            from boncuk_x11_preferences import load
+            self.ambient_prefs = load(preferences_path)
+            if not self.smoke:
+                from boncuk_x11_ambient import AmbientSaver
+                def ambient_report(message):
+                    print("Boncuk: "+message,file=sys.stderr)
+                    if self.tray:self.tray.showMessage("Boncuk",message)
+                    elif self.controls:self.controls.status.setText(message)
+                self.ambient = AmbientSaver(self,self.ambient_prefs,ambient_report)
+                self.app.screenAdded.connect(self.ambient.topology_changed)
+                self.app.screenRemoved.connect(self.ambient.topology_changed)
+            saver_menu = menu.addMenu("Screen Saver Mode (experimental)")
+            saver_enabled = saver_menu.addAction("Enabled")
+            saver_enabled.setCheckable(True); saver_enabled.setChecked(self.ambient_prefs["saver_enabled"])
+            def set_saver(key,value):
+                self.ambient_prefs[key]=value
+                persist()
+                if self.ambient:
+                    self.ambient.configure()
+            saver_enabled.toggled.connect(lambda value:set_saver("saver_enabled",value))
+            from PySide6.QtGui import QActionGroup
+            delay_group = QActionGroup(saver_menu)
+            delay_group.setExclusive(True)
+            delay_menu=saver_menu.addMenu("Start after inactivity")
+            delay_actions={}
+            for delay in (1,3,5,10,15,30):
+                a=delay_menu.addAction(str(delay)+" min");a.setCheckable(True);delay_group.addAction(a)
+                a.setChecked(delay==self.ambient_prefs["saver_delay_minutes"])
+                a.triggered.connect(lambda checked=False, d=delay:set_saver("saver_delay_minutes",d))
+                delay_actions[delay]=a
+            awake=saver_menu.addAction("Keep display awake")
+            awake.setCheckable(True);awake.setChecked(self.ambient_prefs["saver_keep_awake"])
+            def update_awake():
+                available=bool(self.ambient and self.ambient.can_keep_awake())
+                awake.setEnabled(available)
+                awake.setText("Keep display awake" if available else "Keep display awake (lock policy unavailable)")
+            update_awake()
+            saver_menu.aboutToShow.connect(update_awake)
+            awake.toggled.connect(lambda value:set_saver("saver_keep_awake",value))
+            lock=saver_menu.addAction("Lock session on exit (logind)")
+            lock.setCheckable(True);lock.setChecked(self.ambient_prefs["saver_lock_on_exit"])
+            lock.setEnabled(bool(self.ambient and self.ambient.loginctl))
+            lock.toggled.connect(lambda value:set_saver("saver_lock_on_exit",value))
+            if self.ambient:self.ambient.configure()
             def reset_preferences():
                 from boncuk_x11_preferences import DEFAULT, apply
                 apply(session, DEFAULT)
                 for action, value in ((pause,False),(top,True),(reaction,True),(hide,False),(fullscreen,False)):
                     action.blockSignals(True);action.setChecked(value);action.blockSignals(False)
+                self.ambient_prefs.update(DEFAULT)
+                saver_enabled.blockSignals(True);saver_enabled.setChecked(False);saver_enabled.blockSignals(False)
+                delay_actions[5].setChecked(True)
+                lock.blockSignals(True);lock.setChecked(False);lock.blockSignals(False)
+                awake.blockSignals(True);awake.setChecked(False);awake.blockSignals(False)
+                if self.ambient:self.ambient.configure()
                 persist()
             menu.addAction("Reset preferences",reset_preferences)
             self.x11_tools(menu,base)
@@ -305,7 +360,7 @@ class QtHost:
             now = time.monotonic()*1000
             if now >= self.next_display_refresh:
                 self.session.refresh_displays()
-                if sys.platform.startswith("linux") and self.session.fullscreen_enabled:
+                if sys.platform.startswith("linux") and self.session.fullscreen_enabled and not (self.ambient and self.ambient.active):
                     from boncuk_x11_fullscreen import detect
                     screen = next((s for s in self.app.screens() if s.name()==self.session.selected_monitor),self.app.primaryScreen())
                     if screen:
@@ -324,6 +379,7 @@ class QtHost:
             self.app.exit(1)
 
     def close(self):
+        if self.ambient:self.ambient.close();self.ambient=None
         self.timer.stop()
         if self.tray:
             self.tray.hide()
@@ -402,6 +458,17 @@ def main():
                 apply(session,load(args.preferences))
                 assert session.geometry.size==125 and session.paused and session.engine.activity=="Active"
             if linux:
+                # Virtual XCB session: validate native idle query and the
+                # reversible Xss assertion on this private X server only.
+                from boncuk_x11_ambient import X11Idle
+                idle_probe=X11Idle()
+                try:
+                    assert idle_probe.idle_ms()>=0
+                    if idle_probe.can_suspend:
+                        idle_probe.set_awake(True);assert idle_probe.awake
+                        idle_probe.set_awake(False);assert not idle_probe.awake
+                finally:
+                    idle_probe.close()
                 assert host.controls is not None and host.controls.isVisible()
                 session.set_hidden(True)
                 assert host.controls.isVisible()
