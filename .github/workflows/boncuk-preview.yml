@@ -93,6 +93,16 @@ jobs:
           $expected = (Get-Content VERSION -Raw).Trim()
           $product = (Get-Item (Join-Path $out 'Boncuk.exe')).VersionInfo.ProductVersion
           if ($product -ne $expected) { throw "EXE version mismatch: $product" }
+      - name: Verify Windows ambient preview menu contract
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $hostCode = Get-Content -Raw preview/windows/Boncuk.cs
+          $saverCode = Get-Content -Raw preview/windows/ScreenSaver.cs
+          if (-not $hostCode.Contains('saverMenu.DropDownItems.Add("Preview now"')) { throw 'Preview tray action missing' }
+          if (-not $hostCode.Contains('saver.Preview()')) { throw 'Preview action not connected' }
+          if (-not $saverCode.Contains('if (pref.SaverKeepAwake && !previewActive)')) { throw 'Preview wake override missing' }
+          if (-not $saverCode.Contains('userActivity && !wasPreview && preferences().SaverLockOnExit')) { throw 'Preview lock override missing' }
       - name: Test fixture loader and runtime invariants
         shell: powershell
         run: |

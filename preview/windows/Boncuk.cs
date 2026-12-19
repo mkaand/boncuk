@@ -738,6 +738,11 @@ namespace Boncuk {
             hideItem.Click += delegate { Dispatcher.BeginInvoke(new Action(ToggleHidden)); };
             menu.Items.Add(hideItem);
             menu.Items.Add("Settings...", null, delegate { Dispatcher.BeginInvoke(new Action(OpenSettings)); });
+            var saverMenu = new Forms.ToolStripMenuItem("Screen Saver Mode");
+            saverMenu.DropDownItems.Add("Preview now", null, delegate {
+                Dispatcher.BeginInvoke(new Action(() => saver.Preview()));
+            });
+            menu.Items.Add(saverMenu);
             var startup = new Forms.ToolStripMenuItem("Start with Windows");
             var enableStartup = new Forms.ToolStripMenuItem("Enable for this copy");
             var disableStartup = new Forms.ToolStripMenuItem("Disable");
