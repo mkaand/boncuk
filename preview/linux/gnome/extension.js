@@ -3,6 +3,7 @@ import Cogl from 'gi://Cogl';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -15,6 +16,7 @@ import {blend} from './pixels.js';
 import {preferences} from './preferences.js';
 import {diagnosticSummary} from './diagnostics.js';
 import {removeLegacyCats} from './legacyCleanup.js';
+import {GITHUB_URL,STORY,CREDITS,photoSize,openGitHub} from './aboutContent.js';
 
 
 export default class Boncuk extends Extension {
@@ -92,9 +94,9 @@ export default class Boncuk extends Extension {
             Main.panel.addToStatusArea(this.uuid,this._indicator);
             const menu=this._indicator.menu;
             const [versionOK,versionBytes]=GLib.file_get_contents(GLib.build_filenamev([this.path,'VERSION']));
+            this._version=versionOK?new TextDecoder().decode(versionBytes).trim():'Preview';
             if(versionOK){
-                const version=new TextDecoder().decode(versionBytes).trim();
-                menu.addMenuItem(new PopupMenu.PopupMenuItem('Boncuk '+version,{reactive:false,can_focus:false}));
+                menu.addMenuItem(new PopupMenu.PopupMenuItem('Boncuk '+this._version,{reactive:false,can_focus:false}));
                 menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
             }
             menu.addAction('Autonomous',()=>{this._engine.setMode('Auto');this._refresh();});
@@ -227,12 +229,43 @@ export default class Boncuk extends Extension {
     _about(){
         if(this._aboutDialog)return;
         const dialog=new ModalDialog.ModalDialog();this._aboutDialog=dialog;
-        const file=Gio.File.new_for_path(GLib.build_filenamev([this.path,'boncuk-photo.jpg']));
-        dialog.contentLayout.add_child(new St.Icon({gicon:new Gio.FileIcon({file}),icon_size:220}));
-        dialog.contentLayout.add_child(new St.Label({text:'Boncuk\nA little purr in every pixel.\nBorn January 3, 2024.'}));
+        try {
+        const area=Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+        const width=Math.min(440,Math.max(240,area.width-100));
+        const height=Math.min(600,Math.max(220,area.height-180));
+        const scroll=new St.ScrollView({style:`width: ${width}px; height: ${height}px;`});
+        scroll.set_policy(St.PolicyType.NEVER,St.PolicyType.AUTOMATIC);
+        const box=new St.BoxLayout({vertical:true,style:'spacing: 14px; padding: 12px;'});
+        scroll.add_child(box);dialog.contentLayout.add_child(scroll);
+        const file=GLib.build_filenamev([this.path,'boncuk-photo.jpg']);
+        const source=GdkPixbuf.Pixbuf.new_from_file(file);
+        const [w,h]=photoSize(source.get_width(),source.get_height(),Math.min(240,width-36),200);
+        let pix=source.scale_simple(w,h,GdkPixbuf.InterpType.BILINEAR);
+        if(!pix.get_has_alpha())pix=pix.add_alpha(false,0,0,0);
+        const image=new Clutter.Image();
+        if(!image.set_data(pix.get_pixels(),Cogl.PixelFormat.RGBA_8888,w,h,pix.get_rowstride()))throw Error('Cannot display Boncuk photo');
+        const picture=new St.Widget({width:w,height:h,x_align:Clutter.ActorAlign.CENTER});
+        picture.set_content(image);box.add_child(picture);
+        const paragraph=text=>{
+            const label=new St.Label({text,style:`width: ${width-36}px;`,x_align:Clutter.ActorAlign.CENTER});
+            label.clutter_text.set_line_wrap(true);
+            label.clutter_text.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR);
+            label.clutter_text.set_ellipsize(Pango.EllipsizeMode.NONE);
+            label.clutter_text.set_line_alignment(Pango.Alignment.CENTER);
+            box.add_child(label);
+        };
+        paragraph(`Boncuk v${this._version}\nA little purr in every pixel.`);
+        paragraph(STORY);paragraph(CREDITS);
+        const link=new St.Button({label:GITHUB_URL,style_class:'button',can_focus:true,x_align:Clutter.ActorAlign.CENTER});
+        link.connect('clicked',()=>{
+            try{openGitHub(url=>Gio.AppInfo.launch_default_for_uri(url,null));}
+            catch(e){Main.notify('Boncuk','Could not open GitHub: '+e.message);}
+        });
+        box.add_child(link);
         dialog.setButtons([{label:'Close',action:()=>dialog.close(),key:Clutter.KEY_Escape}]);
         dialog.connect('closed',()=>{if(this._aboutDialog===dialog)this._aboutDialog=null;dialog.destroy();});
         dialog.open();
+        }catch(e){this._aboutDialog=null;dialog.destroy();Main.notify('Boncuk','Could not open About: '+e.message);}
     }
     _save() {
         try{

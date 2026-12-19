@@ -71,6 +71,19 @@ struct Transition {
     let duration: Double
     var elapsed = 0.0
 }
+let aboutURL="https://github.com/mkaand/boncuk"
+let aboutStory="I created this application inspired by my British Shorthair boy, Boncuk, who was born on January 3, 2024.\n\n" +
+    "Boncuk is a very special part of my family, bringing love and joy into my life. Every day I spend with him means so much to me.\n\n" +
+    "With this little application, I wanted to bring Boncuk onto my screen and share some of the happiness he brings me. I hope he brings a smile to your face, too.\n\n" +
+    "I’m so glad you’re in my life, Boncuk. ❤️"
+func makeAboutText()->NSMutableAttributedString {
+    let credits="Developed with ChatGPT, directed by mkaand.\nFork of DeskLoaf by freakme83.\nMIT source code."
+    let content=NSMutableAttributedString(string:aboutStory+"\n\n"+credits+"\n\n")
+    let start=content.length
+    content.append(NSAttributedString(string:aboutURL))
+    content.addAttribute(.link,value:URL(string:aboutURL)!,range:NSRange(location:start,length:(aboutURL as NSString).length))
+    return content
+}
 final class Host: NSObject, NSApplicationDelegate {
     let engine: Engine
     let images: [String:CGImage]
@@ -290,12 +303,28 @@ final class Host: NSObject, NSApplicationDelegate {
         let alert=NSAlert();alert.messageText="Boncuk";alert.informativeText=text;alert.runModal()
     }
     func showAbout(){
-        let alert=NSAlert();alert.messageText="Boncuk"
-        alert.informativeText="A little purr in every pixel.\nInspired by Boncuk, born January 3, 2024."
+        let alert=NSAlert()
+        let version=Bundle.main.object(forInfoDictionaryKey:"BoncukVersion") as? String ?? "Preview"
+        alert.messageText="Boncuk v"+version
+        alert.informativeText="A little purr in every pixel."
+        let stack=NSStackView();stack.orientation = .vertical;stack.alignment = .centerX;stack.spacing=12
         if let url=Bundle.main.url(forResource:"boncuk-photo",withExtension:"jpg"),let image=NSImage(contentsOf:url){
-            let view=NSImageView(frame:NSRect(x:0,y:0,width:200,height:230))
-            view.image=image;view.imageScaling = .scaleProportionallyUpOrDown;alert.accessoryView=view
+            let view=NSImageView(frame:NSRect(x:0,y:0,width:180,height:190))
+            view.image=image;view.imageScaling = .scaleProportionallyUpOrDown
+            view.widthAnchor.constraint(equalToConstant:180).isActive=true
+            view.heightAnchor.constraint(equalToConstant:190).isActive=true
+            stack.addArrangedSubview(view)
         }
+        let scroll=NSScrollView(frame:NSRect(x:0,y:0,width:410,height:250));scroll.hasVerticalScroller=true;scroll.drawsBackground=false
+        let text=NSTextView(frame:NSRect(x:0,y:0,width:390,height:250));text.isEditable=false;text.isSelectable=true;text.drawsBackground=false
+        text.isVerticallyResizable=true;text.textContainer?.widthTracksTextView=true
+        text.textContainer?.containerSize=NSSize(width:390,height:CGFloat.greatestFiniteMagnitude)
+        let content=makeAboutText(), style=NSMutableParagraphStyle();style.alignment = .center
+        content.addAttributes([.font:NSFont.systemFont(ofSize:13),.foregroundColor:NSColor.labelColor,.paragraphStyle:style],range:NSRange(location:0,length:content.length))
+        text.textStorage?.setAttributedString(content);text.sizeToFit();scroll.documentView=text
+        scroll.widthAnchor.constraint(equalToConstant:410).isActive=true
+        scroll.heightAnchor.constraint(equalToConstant:250).isActive=true
+        stack.addArrangedSubview(scroll);alert.accessoryView=stack
         alert.runModal()
     }
     func add(_ title: String,to menu: NSMenu,action: @escaping () -> Void) {
@@ -456,6 +485,8 @@ do {
     let manifest = try Manifest.load(root)
     let images = try loadImages(manifest,root:root)
     if CommandLine.arguments.contains("--self-test") {
+        let about=makeAboutText(),linkRange=(about.string as NSString).range(of:aboutURL)
+        try verify(about.string.contains(aboutStory) && linkRange.location != NSNotFound && (about.attribute(.link,at:linkRange.location,effectiveRange:nil) as? URL)?.absoluteString == aboutURL)
         try testLegacyCleanup()
         try verify(images.count == 110)
         try verify(Engine.autonomousSelfTest(manifest))

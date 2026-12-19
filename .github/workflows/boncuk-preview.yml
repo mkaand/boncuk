@@ -376,6 +376,7 @@ jobs:
           node --experimental-default-type=module --check "$dir/ambient.js"
           node --experimental-default-type=module --check "$dir/ambientGeometry.js"
           node --experimental-default-type=module tools/test_boncuk_gnome.mjs "$dir"
+          node --experimental-default-type=module tools/test_gnome_about.mjs "$dir"
           node --experimental-default-type=module tools/test_boncuk_gnome_ambient.mjs "$dir"
           mkdir "$RUNNER_TEMP/gnome-package"
           (cd "$dir" && zip -q -r "$RUNNER_TEMP/gnome-package/Boncuk-GNOME46.zip" .)
@@ -459,7 +460,7 @@ jobs:
         run: |
           set -euo pipefail
           version="$(tr -d '\r\n' < VERSION)"
-          if [[ "$version" != '0.9.1' ]]; then
+          if [[ "$version" != '0.9.2' ]]; then
             echo "No owner-approved release for this version."
             exit 0
           fi
@@ -492,7 +493,7 @@ jobs:
           set -euo pipefail
           version="$(tr -d '\r\n' < VERSION)"
           # This approval is for this version only, not future automatic releases.
-          if [[ "$version" != '0.9.1' ]]; then exit 0; fi
+          if [[ "$version" != '0.9.2' ]]; then exit 0; fi
           tag="v$version"
           actual="$(git ls-remote --tags origin "refs/tags/$tag" | cut -f1)"
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -501,7 +502,7 @@ jobs:
           fi
           [[ "$actual" == "$GITHUB_SHA" ]]
           (cd release-assets && sha256sum -c SHA256SUMS.txt)
-          gh release create "$tag" --verify-tag --draft --title "Boncuk $tag" --notes-file docs/RELEASE_0.9.1.md release-assets/*
+          gh release create "$tag" --verify-tag --draft --title "Boncuk $tag" --notes-file docs/RELEASE_0.9.2.md release-assets/*
           test "$(gh release view "$tag" --json assets --jq '.assets | length')" = 9
           gh release edit "$tag" --draft=false --prerelease=false --latest
 
