@@ -34,16 +34,16 @@ Sources:
 - https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy/
 - https://developer.apple.com/help/account/certificates/create-developer-id-certificates/
 
-## Proposed monetization: decision pending
+## Store subscription decision
 
-The owner asked about a seven-day free trial followed by approximately USD 5 per year; this is a feasibility question, not an instruction to implement or publish a subscription.
+The owner selected a seven-day free trial followed by a EUR 5 annual auto-renewing subscription, subject to Store availability and price tiers. When the trial or subscription expires, the animation should stop and a renewal screen should be shown. Store integration, license verification, and offline handling are not implemented or tested yet. The free downloadable source should remain buildable. When paid distribution is ready, the owner intends to remove prebuilt GitHub releases; do not remove them during preparation.
 
 - Microsoft supports a one-year subscription and a one-week trial, subject to the available combinations in Partner Center. Microsoft says some trial periods are unavailable for some subscription periods. Confirm the exact combination and price tier in the account before claiming it is available. The trial needs a payment instrument and converts to a paid subscription unless canceled. Microsoft documentation says the trial cannot be changed after publishing the add-on.
 - Apple allows subscription introductory free trials, but an auto-renewing subscription must provide ongoing value. Review eligibility for Boncuk's actual offering without inventing new services or promising updates.
 - Apple requires the Paid Apps Agreement, banking and tax information for in-app purchases. Microsoft account type must match the owner's circumstances; an individual account is for distribution unrelated to a business, trade or profession. A paid offer alone does not settle the classification.
 - Both stores require their respective purchase and entitlement integration. Microsoft documents cached licenses when offline; test first acquisition, expiry, renewal, cancellation and offline behavior before promising offline operation. Apple StoreKit offline behavior remains to be verified.
 - Do not alter the existing free GitHub releases or existing user access without a separate product decision. Decide whether store-only paid distribution is appropriate, and verify that its distribution and artwork rights are sufficient.
-- English-language listing is the target. Turkey may be included in distribution; the full market selection remains to be decided.
+- English-language listing is the target. Turkey may be included in distribution; worldwide distribution is the current direction.
 - Existing Boncuk art and photos require an explicit rights inventory and clearance for paid distribution. Keep third-party Yoko artwork separate.
 
 Sources:
