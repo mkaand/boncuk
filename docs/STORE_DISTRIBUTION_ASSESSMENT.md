@@ -10,7 +10,7 @@ Baseline: Boncuk v0.9.2, commit e8925311ab3fb0dd275be4f01c4461bd2a02f420.
 - The standalone build uses the current user's Run registry key for optional startup. The experimental Store build declares a disabled-by-default Windows startup task and requests enabling only through the tray action. Test it on an installed package, including user and policy restrictions.
 - The Boncuk name is reserved and package identity values are configured for the isolated CI candidate.
 - Build an MSIX and verify installation, update, removal, startup, settings, system tray, animations, fullscreen behavior, and Screen Saver Mode on Windows. Also test migration and coexistence with the existing portable build.
-- Prepare English product description, real screenshots, app logo, age rating, support contact and privacy disclosures. Do not claim certification until certification is complete.
+- An English listing draft, screenshot requirements and acceptance notes are prepared in [MICROSOFT_STORE_LISTING.md](MICROSOFT_STORE_LISTING.md). Genuine final-build screenshots, app logo review, support contact and a stable public privacy URL still need completion. Do not claim certification until certification is complete.
 - Microsoft re-signs Store MSIX packages after certification. This does not sign the existing standalone GitHub EXE.
 
 Sources:
