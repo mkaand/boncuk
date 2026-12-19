@@ -117,17 +117,12 @@ const {diagnosticSummary}=await import(pathToFileURL(path.join(root,'diagnostics
 assert.deepEqual(diagnosticSummary({time:0,ticks:0,draws:0},{time:2000000,ticks:60,draws:40}),{seconds:2,ticks:30,draws:20});
 assert.throws(()=>diagnosticSummary({time:0,ticks:0,draws:0},{time:0,ticks:0,draws:0}));
 
-// Source-level regression guard: GNOME 46's Character submenu must have only one
-// collapsible level. This does not substitute for real Shell UI acceptance.
+// The retired character importer must not reappear in the extension UI.
 const extensionSource=fs.readFileSync(path.join(root,'extension.js'),'utf8');
-const characterMenu=extensionSource.slice(extensionSource.indexOf("const characters="),extensionSource.indexOf("for (const state of Object.keys(data.states))"));
-assert(characterMenu.includes("characters.menu.addAction('Import cat ZIP...'"));
-assert(characterMenu.includes('new PopupMenu.PopupMenuSection()'));
-assert.equal((characterMenu.match(/new PopupMenu\.PopupSubMenuMenuItem/g)||[]).length,1);
-assert(!characterMenu.includes('open-state-changed'));
-assert(extensionSource.includes('this._pets.import(path);this._rebuildCats?.()'));
-assert(extensionSource.includes('this._rebuildCats=null;this._pets=null;'));
-console.log('PASS: flat Character menu source contract and import refresh; physical Shell interaction pending');
+assert(!extensionSource.includes('Import cat ZIP'));
+assert(!extensionSource.includes("from './customPet.js'"));
+assert(extensionSource.includes('removeLegacyCats()'));
+assert(extensionSource.includes("menu.addAction('About Boncuk'"));
 
 // Quit invokes GNOME's extension lifecycle, not a process kill or hidden actor.
 assert(extensionSource.includes("menu.addAction('Quit Boncuk',()=>this._quit())"));
@@ -149,3 +144,4 @@ assert.deepEqual(workArea(monitor,{x:-2000,y:-10,width:2000,height:1080}),{x:-19
 assert.throws(()=>workArea(monitor,{x:1,y:0,width:1920,height:1080}));
 assert.throws(()=>workArea(monitor,{x:0,y:0,width:0,height:0}));
 console.log('PASS: ambient work-area geometry; actual panel and auto-hide need physical acceptance');
+

@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from PySide6.QtCore import Qt, QTimer, QEvent
 from PySide6.QtGui import QImage, QPainter, QIcon, QPixmap
-from PySide6.QtWidgets import QApplication, QWidget, QSystemTrayIcon, QMenu, QVBoxLayout, QPushButton, QLabel, QFileDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QWidget, QSystemTrayIcon, QMenu, QVBoxLayout, QPushButton, QLabel, QMessageBox
 
 from boncuk_engine import Engine
 from boncuk_renderer import Renderer
@@ -144,7 +144,7 @@ class QtHost:
         if visible:
             self.overlay.show()
 
-    def bind(self, session, library=None, active_character="boncuk", preferences_path=None):
+    def bind(self, session, preferences_path=None):
         self.session = self.overlay.session = session
         def persist():
             if preferences_path is not None:
@@ -166,42 +166,17 @@ class QtHost:
                 break
         version_action = menu.addAction("Boncuk "+version)
         version_action.setEnabled(False)
+        def show_about():
+            dialog = QMessageBox(self.overlay)
+            dialog.setWindowTitle("About Boncuk")
+            dialog.setText("Boncuk " + version + "\nA little purr in every pixel.\nBorn January 3, 2024.")
+            for candidate in (base/"boncuk-photo.jpg", base.parent/"docs/images/boncuk-photo.jpg"):
+                if candidate.is_file():
+                    dialog.setIconPixmap(QPixmap(str(candidate)).scaled(200, 230, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+                    break
+            dialog.exec()
+        menu.addAction("About Boncuk", show_about)
         menu.addSeparator()
-        if library is not None:
-            pets = menu.addMenu("Character (next launch)")
-            def report(error):
-                QMessageBox.warning(self.overlay, "Character library", str(error))
-            def choose(identity):
-                try:
-                    library.select(identity)
-                    QMessageBox.information(self.overlay, "Character selected",
-                        "Selection saved. Quit and reopen Boncuk to apply it.")
-                except (ValueError, OSError, RuntimeError, SyntaxError) as error:
-                    report(error)
-            def import_pet():
-                path, _ = QFileDialog.getOpenFileName(self.overlay, "Import character",
-                                                      "", "Character ZIP (*.zip)")
-                if path:
-                    try:
-                        library.install(path)
-                        QMessageBox.information(self.overlay, "Character imported",
-                            "Choose the character from this menu to activate it on next launch.")
-                    except (ValueError, OSError, RuntimeError, SyntaxError) as error:
-                        report(error)
-            def rebuild_pets():
-                pets.clear()
-                active = pets.addAction("Running: " + ("Boncuk" if active_character == "boncuk" else active_character[:16]))
-                active.setEnabled(False)
-                default = pets.addAction("Default Cat: Boncuk", lambda: choose("boncuk"))
-                default.setCheckable(True)
-                default.setChecked(active_character == "boncuk")
-                custom = pets.addMenu("Custom")
-                custom.addAction("Import cat ZIP...", import_pet)
-                for identity in library.installed():
-                    item = custom.addAction(identity, lambda checked=False, value=identity: choose(value))
-                    item.setCheckable(True)
-                    item.setChecked(active_character == identity)
-            pets.aboutToShow.connect(rebuild_pets)
         menu.addAction("Autonomous",lambda: session.set_mode("Auto"))
         menu.addAction("Demo",lambda: session.set_mode("Demo"))
         animations = menu.addMenu("Animation")
@@ -394,14 +369,8 @@ def main():
     parser.add_argument("runtime",nargs="?",type=Path,default=(Path(sys.executable).resolve().parent if getattr(sys,"frozen",False) else Path(__file__).resolve().parent)/"runtime")
     parser.add_argument("--smoke",action="store_true")
     parser.add_argument("--require-x11",action="store_true",help="require the actual XCB backend for CI smoke")
-    parser.add_argument("--pet-library", type=Path, help="private local character library (source preview)")
-    parser.add_argument("--expect-character", help=argparse.SUPPRESS)
     parser.add_argument("--preferences", type=Path, help="X11 local preferences file")
     args = parser.parse_args()
-    if args.expect_character and not args.smoke:
-        parser.error("--expect-character is a smoke-test option")
-    if args.pet_library and getattr(sys, "frozen", False):
-        parser.error("custom character library is supported in the source preview only")
     linux = sys.platform.startswith("linux")
     if args.preferences and not linux:
         parser.error("persistent preferences option is for X11 only")
@@ -414,16 +383,13 @@ def main():
     if (args.require_x11 or (linux and not args.smoke)) and app.platformName() != "xcb":
         parser.error("XCB backend required; no automatic compositor or session changes")
     app.setQuitOnLastWindowClosed(False)
+    if linux and not args.smoke:
+        from boncuk_legacy_cleanup import cleanup_x11, default_x11_path
+        try:
+            cleanup_x11(default_x11_path())
+        except OSError as error:
+            QMessageBox.warning(None, "Boncuk", "Old custom cat cleanup failed: " + str(error))
     runtime = args.runtime
-    library, active_character = None, "boncuk"
-    if args.pet_library:
-        from boncuk_pet_store import PetLibrary
-        library = PetLibrary(args.pet_library)
-        active_character, selected = library.current()
-        if selected is not None:
-            runtime = selected
-    if args.expect_character and args.expect_character != active_character:
-        raise RuntimeError("unexpected selected character")
     engine = Engine(runtime,seed=42 if args.smoke else None)
     host = QtHost(app,args.smoke)
     session = Session(engine,Renderer(engine,runtime),host)
@@ -431,7 +397,7 @@ def main():
         if args.preferences:
             from boncuk_x11_preferences import apply, load
             apply(session, load(args.preferences))
-        host.bind(session, library, active_character, args.preferences)
+        host.bind(session, args.preferences)
         if args.smoke:
             session.select("Walk")
             session.tick(0)
@@ -486,3 +452,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+

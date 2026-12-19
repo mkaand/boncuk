@@ -15,6 +15,45 @@ using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 
 namespace Boncuk {
+    internal static class LegacyCustomCleanup {
+        internal static void Run() {
+            string parent = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Boncuk");
+            try {
+                RemoveFrom(parent);
+            } catch (IOException ex) {
+                MessageBox.Show("Boncuk could not remove its old custom cat data: " + ex.Message, "Boncuk", MessageBoxButton.OK, MessageBoxImage.Warning);
+            } catch (UnauthorizedAccessException ex) {
+                MessageBox.Show("Boncuk could not remove its old custom cat data: " + ex.Message, "Boncuk", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        private static void RemoveFrom(string parent) {
+            string root = Path.Combine(parent, "characters");
+            if (!Directory.Exists(root)) return;
+            if ((File.GetAttributes(parent) & FileAttributes.ReparsePoint) != 0 ||
+                (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("The old character folder is a link.");
+            foreach (string file in Directory.GetFiles(root)) {
+                string name = Path.GetFileName(file);
+                bool zip = name.Length == 68 && name.EndsWith(".zip", StringComparison.Ordinal) &&
+                    name.Substring(0, 64).All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'));
+                if ((zip || name == "selected.txt") && (File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0)
+                    File.Delete(file);
+            }
+            if (!Directory.EnumerateFileSystemEntries(root).Any()) Directory.Delete(root);
+        }
+        internal static bool SelfTest() {
+            string parent = Path.Combine(Path.GetTempPath(), "Boncuk-cleanup-test-" + Guid.NewGuid().ToString("N"));
+            string root = Path.Combine(parent, "characters");
+            try {
+                Directory.CreateDirectory(root);
+                string zip = Path.Combine(root, new string('a', 64) + ".zip");
+                string selection = Path.Combine(root, "selected.txt"), keep = Path.Combine(root, "keep.txt");
+                File.WriteAllText(zip, "fixture"); File.WriteAllText(selection, "fixture"); File.WriteAllText(keep, "keep");
+                RemoveFrom(parent); RemoveFrom(parent);
+                return !File.Exists(zip) && !File.Exists(selection) && File.ReadAllText(keep) == "keep";
+            } finally { if (Directory.Exists(parent)) Directory.Delete(parent, true); }
+        }
+    }
     internal static class Program {
         [STAThread]
         private static int Main(string[] args) {
@@ -25,7 +64,6 @@ namespace Boncuk {
                     return 0;
                 }
                 if (args.Length == 2 && args[0] == "--benchmark") return Benchmark.Run(Path.GetFullPath(args[1]));
-                if (args.Length == 2 && args[0] == "--validate-pet") return CustomPet.ValidateFile(args[1]);
                 bool diagnostic = args.Contains("--validate") || args.Contains("--self-test");
                 string fixtureRoot = null;
                 if (args.Length == 3 && diagnostic && args[1] == "--fixture-dir") fixtureRoot = Path.GetFullPath(args[2]);
@@ -41,12 +79,12 @@ namespace Boncuk {
                         return 0;
                     }
                     try {
-                        var pet = CustomPet.Current();
-                        BitmapSource[] frames = pet == null ? LoadFrames("frames", "", WalkCadence.FrameCount) : pet.Clips["walk-right"];
-                        var rest = pet == null ? new RestFrames("rest") : new RestFrames(pet);
+                        LegacyCustomCleanup.Run();
+                        BitmapSource[] frames = LoadFrames("frames", "", WalkCadence.FrameCount);
+                        var rest = new RestFrames("rest");
                         Application app = new Application();
                         app.ShutdownMode = ShutdownMode.OnMainWindowClose;
-                        return app.Run(new PetWindow(frames, rest, pet));
+                        return app.Run(new PetWindow(frames, rest));
                     } finally { instance.ReleaseMutex(); }
                 }
             } catch (Exception ex) {
@@ -66,7 +104,7 @@ namespace Boncuk {
                     using (var icon = PawIcon.Create()) {
                         if (icon.Width != 32 || icon.Height != 32) return 1;
                     }
-                    if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
+                    if (!LegacyCustomCleanup.SelfTest() || WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
                         WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
                         Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Behavior.TimingSelfTest() || !SpritePixels.SelfTest() || !Transition.SelfTest() || !WalkClock.SelfTest() || !Fullscreen.SelfTest() || !RuntimeSample.SelfTest() || !Preferences.SelfTest() || !AmbientSaver.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest() || !PoseMotion.SelfTest() || !rest.VerifyMotion(fixtureRoot == null)) return 1;
                     return 0;
@@ -583,7 +621,6 @@ namespace Boncuk {
         private readonly BitmapSource stretchBase, bellyBase;
         private BitmapSource[] motion;
         private PetState motionState;
-        private readonly CustomPet custom;
         internal RestFrames(string path, string fixtureRoot = null) {
             seated = Program.LoadFrames(path, "seated-", 2, fixtureRoot);
             loaf = Program.LoadFrames(path, "loaf-", 2, fixtureRoot);
@@ -593,7 +630,6 @@ namespace Boncuk {
             groom = PoseMotion.InterleaveMidpoints(Program.LoadFrames(path, "groom-", 4, fixtureRoot));
             box = Program.LoadFrames(path, "box-", 2, fixtureRoot);
         }
-        internal RestFrames(CustomPet pet) { custom = pet; }
         private BitmapSource[] Motion(PetState state) {
             if (motion == null || motionState != state) {
                 motion = PoseMotion.Build(state == PetState.Stretch ? stretchBase : bellyBase, state);
@@ -608,11 +644,6 @@ namespace Boncuk {
             return ok;
         }
         internal BitmapSource Get(PetState state, int index) {
-            if (custom != null) {
-                string clip = state == PetState.Seated ? "seated-idle" : state == PetState.Loaf ? "loaf-idle" :
-                    state == PetState.Sleep ? "sleeping-idle" : state.ToString().ToLowerInvariant();
-                return custom.Clips[clip][index];
-            }
             switch (state) {
                 case PetState.Seated: return seated[index];
                 case PetState.Loaf: return loaf[index];
@@ -640,7 +671,6 @@ namespace Boncuk {
 
     internal sealed class PetWindow : Window {
         private readonly BitmapSource[] frames;
-        private readonly CustomPet custom;
         private readonly RestFrames rest;
         private readonly Behavior behavior = new Behavior(Environment.TickCount);
         private readonly Image sprite;
@@ -672,8 +702,8 @@ namespace Boncuk {
         private Rect cachedArea;
         private readonly Stopwatch displayClock = new Stopwatch();
 
-        internal PetWindow(BitmapSource[] images, RestFrames resting, CustomPet pet = null) {
-            frames = images; rest = resting; custom = pet; walkStep = StepWalk;
+        internal PetWindow(BitmapSource[] images, RestFrames resting) {
+            frames = images; rest = resting; walkStep = StepWalk;
             Title = "Boncuk Preview";
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
@@ -710,30 +740,6 @@ namespace Boncuk {
                 });
             }
             menu.Items.Add(poses);
-            var character = new Forms.ToolStripMenuItem("Character (next launch)");
-            var defaultCat = new Forms.ToolStripMenuItem("Default Cat: Boncuk") { Checked = custom == null };
-            defaultCat.Click += delegate { Dispatcher.BeginInvoke(new Action(() => ChooseCharacter("boncuk"))); };
-            character.DropDownItems.Add(defaultCat);
-            var customCats = new Forms.ToolStripMenuItem("Custom");
-            customCats.DropDownOpening += delegate {
-                customCats.DropDownItems.Clear();
-                customCats.DropDownItems.Add("Import cat ZIP...", null, delegate {
-                    Dispatcher.BeginInvoke(new Action(ImportCharacter));
-                });
-                try {
-                    foreach (string id in CustomPet.Installed()) {
-                        string selected = id;
-                        var item = new Forms.ToolStripMenuItem(id.Substring(0,16)) { Checked = custom != null && custom.Identity == id, ToolTipText = id };
-                        item.Click += delegate { Dispatcher.BeginInvoke(new Action(() => ChooseCharacter(selected))); };
-                        customCats.DropDownItems.Add(item);
-                    }
-                } catch (Exception ex) {
-                    customCats.DropDownItems.Add(new Forms.ToolStripMenuItem(ex.Message) { Enabled = false });
-                }
-            };
-            customCats.DropDownItems.Add(new Forms.ToolStripMenuItem("Import cat ZIP..."));
-            character.DropDownItems.Add(customCats);
-            menu.Items.Add(character);
             hideItem = new Forms.ToolStripMenuItem("Hide Boncuk");
             hideItem.Click += delegate { Dispatcher.BeginInvoke(new Action(ToggleHidden)); };
             menu.Items.Add(hideItem);
@@ -881,8 +887,15 @@ namespace Boncuk {
             window.ShowDialog();
         }
         private void ShowAbout() {
-            MessageBox.Show("Boncuk v" + VersionInfo.Label + "\nA little purr in every pixel.\n\nDeveloped with ChatGPT, directed by mkaand.\nFork of DeskLoaf by freakme83.\n\nUnsigned alpha preview; MIT source code.\nhttps://github.com/mkaand/boncuk",
-                "About Boncuk", MessageBoxButton.OK, MessageBoxImage.Information);
+            var panel = new StackPanel { Margin = new Thickness(18) };
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Boncuk.Photo")) {
+                if (stream == null) throw new InvalidDataException("Missing Boncuk photograph");
+                var image = new JpegBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
+                image.Freeze();
+                panel.Children.Add(new Image { Source = image, Height = 230, Stretch = Stretch.Uniform });
+            }
+            panel.Children.Add(new TextBlock { Text = "Boncuk v" + VersionInfo.Label + "\nA little purr in every pixel.\n\nDeveloped with ChatGPT, directed by mkaand.\nFork of DeskLoaf by freakme83.\n\nMIT source code.\nhttps://github.com/mkaand/boncuk", Margin = new Thickness(0, 12, 0, 0), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap });
+            new Window { Title = "About Boncuk", Width = 430, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterScreen, ResizeMode = ResizeMode.NoResize, Content = panel }.ShowDialog();
         }
 
         private void OpenSettings() {
@@ -987,20 +1000,6 @@ namespace Boncuk {
             ShowPose(); RestartAnimation();
         }
         private void ChangeMode(PetMode mode) { behavior.SetMode(mode); RefreshMode(); }
-        private void ChooseCharacter(string id) {
-            try {
-                CustomPet.Select(id);
-                MessageBox.Show("Selection saved. Quit and reopen Boncuk to apply it.", "Boncuk", MessageBoxButton.OK, MessageBoxImage.Information);
-            } catch (Exception ex) { MessageBox.Show(ex.Message,"Boncuk",MessageBoxButton.OK,MessageBoxImage.Warning); }
-        }
-        private void ImportCharacter() {
-            var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Character ZIP (*.zip)|*.zip", Multiselect = false };
-            if (dialog.ShowDialog() != true) return;
-            try {
-                CustomPet.Import(dialog.FileName);
-                MessageBox.Show("Cat imported. Choose it from Custom to activate it on next launch.", "Boncuk", MessageBoxButton.OK, MessageBoxImage.Information);
-            } catch (Exception ex) { MessageBox.Show(ex.Message,"Boncuk",MessageBoxButton.OK,MessageBoxImage.Warning); }
-        }
         private void SelectPose(PetState state) { behavior.Select(state); RefreshMode(); }
         private bool IsTransitioning { get { return transition != null; } }
         private void AdvanceTransition(double dt) {
@@ -1010,7 +1009,7 @@ namespace Boncuk {
             if (transition.Complete) transition = null;
         }
         private void ShowPose() {
-            BitmapSource next = behavior.State == PetState.Walk ? (custom != null && direction < 0 ? custom.Clips["walk-left"][walk.Index] : frames[walk.Index]) :
+            BitmapSource next = behavior.State == PetState.Walk ? frames[walk.Index] :
                 rest.Get(behavior.State, behavior.RestIndex());
             if (displayedState != behavior.State) {
                 // Interrupt from the actual currently displayed raster, not an
@@ -1077,3 +1076,4 @@ namespace Boncuk {
         }
     }
 }
+

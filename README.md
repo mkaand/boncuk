@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.8.3-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.9.0-orange)](VERSION)
 [![Multiplatform CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -10,6 +10,18 @@
 [![Fork](https://img.shields.io/badge/fork-DeskLoaf-lightgrey)](https://github.com/freakme83/deskloaf)
 
 **A little purr in every pixel.**
+
+## For Boncuk 🐾
+
+<p align="center"><img src="docs/images/boncuk-photo.jpg" alt="Boncuk" width="320"></p>
+
+I created this application inspired by my British Shorthair boy, Boncuk, who was born on January 3, 2024.
+
+Boncuk is a very special part of my family, bringing love and joy into my life. Every day I spend with him means so much to me.
+
+With this little application, I wanted to bring Boncuk onto my screen and share some of the happiness he brings me. I hope he brings a smile to your face, too.
+
+**I’m so glad you’re in my life, Boncuk. ❤️**
 
 Boncuk is a free, offline desktop cat companion inspired by my real cat. It walks, rests and plays along your desktop. A native Windows app, a GNOME Wayland extension, a Linux X11 source preview and a universal native macOS app share the same character and behavior contract.
 
@@ -48,7 +60,7 @@ The original 40 PNGs remain intact. The shared portable runtime contains nine cl
 
 ## Download and run
 
-**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.8.3 adds Screen Saver Mode preview to Windows. v0.8.2 remains published. Physical acceptance remains pending. Published v0.8.0 and older releases remain available. All four platforms are built from the same canonical version and commit. This is not v1.0 Stable.
+**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.9.0 removes Custom Cat import and shows the real Boncuk in About. Previous versions remain available. All four platforms use the same canonical version and commit; platform-specific physical acceptance remains necessary.
 
 | Platform | Preview | Instructions |
 | --- | --- | --- |
@@ -59,27 +71,19 @@ The original 40 PNGs remain intact. The shared portable runtime contains nine cl
 
 Windows previews are unsigned; inspect SHA-256 and the actual Authenticode status in build-info. Do not disable SmartScreen, Defender or download-provenance protections.
 
-## Custom Cat (development)
-
-**Default Cat: Boncuk** is permanently built in. **Custom** lets users import and select their own compatible animated cat package. Selection takes effect after normal quit/relaunch (GNOME: disable/enable); a missing or invalid selected package falls back to Boncuk.
-
-The current importer accepts a **prepared portable v1 animation ZIP**, not a ZIP of photographs. It requires nine sprite atlases, matching geometry/timing and manifests with integrity hashes. It does not generate pixel art, animate photographs or send images to an AI service. See [Custom Pet Platform](docs/CUSTOM_PET_PLATFORM.md) for the current package contract.
-
-A downloadable Custom Cat Template ZIP contains synthetic placeholder art and the exact nine-clip manifest. See the linked guide to replace the atlases and rebuild the hashes. The future Custom Cat Creator wizard and friendlier names remain planned; no creator UI is included. Any future generation workflow is separate from the offline desktop runtime. The original Boncuk artwork cannot be overwritten by importing a character.
+## Platform support
 
 | Feature | Windows WPF | Qt Windows / X11 | GNOME Wayland | macOS |
 | --- | --- | --- | --- | --- |
-| Built-in Boncuk and 8 behaviors | CI PASS | CI PASS | CI PASS | CI PASS |
-| Custom cat ZIP import / selection | Implemented | Implemented | Implemented | Implemented |
-| Local settings, positioning and diagnostics | Implemented | Implemented | Implemented (extension counters) | Implemented |
-| Mouse interaction | Implemented | Implemented | Opt-in, physical test pending | Opt-in, physical test pending |
+| Built-in Boncuk and 8 behaviors | Supported | Supported | Supported | Supported |
+| Local settings, positioning and diagnostics | Supported | Supported | Supported | Supported |
+| Mouse interaction | Supported | Supported | Opt-in | Opt-in |
 | Startup | Optional | Optional | Extension enablement | Optional Login Items |
 | Fullscreen | Experimental | Experimental EWMH | Compositor policy | Experimental geometry |
-| Photo-to-pixel-art generation | Planned | Planned | Planned | Planned |
 
 ## Acceptance and limitations
 
-Windows walking and baseline interactions were accepted on a real Windows 11 desktop; OP-007/008 resource measurements are recorded. A minor contour issue was deferred; recent refinements and custom character UI need physical regression acceptance. GNOME Shell 46 / Wayland OP-009 alpha.2 passed 5/5 physical checks; newer controls/refinements await batched acceptance. X11 is virtually tested with XCB; macOS has no physical acceptance yet. Automated tests do not prove mixed-DPI, all compositor or physical desktop behavior.
+Windows walking and baseline interactions were accepted on a real Windows 11 desktop; OP-007/008 resource measurements are recorded. A minor contour issue was deferred; recent refinements need physical regression acceptance. GNOME Shell 46 / Wayland OP-009 alpha.2 passed 5/5 physical checks; newer controls/refinements await batched acceptance. X11 is virtually tested with XCB; macOS has no physical acceptance yet. Automated tests do not prove mixed-DPI, all compositor or physical desktop behavior.
 
 The frozen experimental Qt build is not distributed as a product until dependency redistribution review is complete. See [shared runtime](docs/SHARED_RUNTIME.md) and [Windows acceptance history](docs/WINDOWS_ACCEPTANCE.md).
 
@@ -90,8 +94,7 @@ The frozen experimental Qt build is not distributed as a product until dependenc
 | Windows foundation, performance, shared runtime | Implemented; outstanding acceptance/redistribution items documented |
 | Linux and macOS previews | Implemented; physical acceptance varies |
 | v0.6.x animation and autonomous refinements | Tagged alpha.4, 6/6 CI |
-| v0.7.x Custom Pet Platform | Native import across hosts; physical acceptance and user-friendly names pending |
-| Character creation tools | Planned; photos to reviewed pixel art and validated animation package |
+| v0.9.0 | Boncuk photo, About update and removal of Custom Cat |
 | v0.8.0 development prerelease | OP-014 and OP-015; Screen Saver Mode remains experimental, physical acceptance pending |
 | v0.8.1 development prerelease | OP-017: desktop work-area blur and graphical GNOME 46 Debian package |
 | v0.8.2 release | GNOME Screen Saver activation fix and Preview now; physical acceptance pending |
@@ -116,3 +119,4 @@ The [MIT license](LICENSE) covers source code, with upstream copyright notices p
 Feedback and contributions are welcome through GitHub pull requests.
 
 Windows v0.8.3 adds **Screen Saver Mode → Preview now** in the tray menu. The preview does not request the display-awake inhibitor or Windows lock and does not modify preferences. GNOME's Preview now is separately available; GNOME Shell can require logout/login after an extension upgrade. Physical GUI acceptance remains pending.
+

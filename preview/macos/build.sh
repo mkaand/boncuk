@@ -16,6 +16,7 @@ cp "$frames/frames.json" "$app/Contents/Resources/runtime/"
 ditto "$frames/frames" "$app/Contents/Resources/runtime/frames"
 ditto "$frames/contract" "$app/Contents/Resources/runtime/contract"
 cp "$repo/LICENSE" "$repo/LICENSE-ASSETS.md" "$repo/VERSION" "$app/Contents/Resources/"
+cp "$repo/docs/images/boncuk-photo.jpg" "$app/Contents/Resources/"
 version="$(tr -d '\r\n' < "$repo/VERSION")"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 numeric="$version"
@@ -43,7 +44,7 @@ trap 'rm -rf -- "$scratch"' EXIT
 for arch in arm64 x86_64; do
     clang -arch "$arch" -mmacosx-version-min=13.0 -O2 -c "$repo/preview/macos/ZipInflate.c" -o "$scratch/ZipInflate-$arch.o"
     swiftc -O -target "$arch-apple-macosx13.0" -import-objc-header "$repo/preview/macos/ZipInflate.h" \
-        "$repo/preview/macos/Engine.swift" "$repo/preview/macos/CustomPet.swift" "$repo/preview/macos/AmbientSaver.swift" "$repo/preview/macos/main.swift" "$scratch/ZipInflate-$arch.o" -framework IOKit -lz -o "$scratch/Boncuk-$arch"
+        "$repo/preview/macos/Engine.swift" "$repo/preview/macos/AmbientSaver.swift" "$repo/preview/macos/main.swift" "$scratch/ZipInflate-$arch.o" -framework IOKit -lz -o "$scratch/Boncuk-$arch"
 done
 lipo -create "$scratch/Boncuk-arm64" "$scratch/Boncuk-x86_64" -output "$app/Contents/MacOS/Boncuk"
 lipo "$app/Contents/MacOS/Boncuk" -verify_arch arm64 x86_64
@@ -56,3 +57,4 @@ unzip -tq "$out/Boncuk-$version-macOS-universal-preview.zip"
 cp "$repo/VERSION" "$out/VERSION"
 (cd "$out" && shasum -a 256 "Boncuk-$version-macOS-universal-preview.zip" > SHA256SUMS.txt)
 printf 'PASS: %s; universal binary, native-runner self-test only\n' "$version"
+

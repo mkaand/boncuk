@@ -54,4 +54,5 @@ The alpha.13 candidate additionally retints 1,559 opaque dark boundary pixels wi
 
 ## Native Windows development
 
-The WPF standalone EXE now has a Character menu with `Default Cat: Boncuk` and `Custom` (import a compatible cat ZIP, select for next launch). Built-in sprites remain embedded and cannot be replaced by imports. The native loader checks the fixed embedded portable contract and bounded ZIP/PNG content without extracting arbitrary paths. The Windows library stores validated archives under the current user's local app data and uses an archive SHA-256 identity, not the reference Python library's manifest identity. Invalid selection falls back to Boncuk; normal quit/relaunch is explicit. Native loader CI uses synthetic alternate artwork and rejects malformed archives; interactive physical acceptance remains pending. The current importer requires prepared nine-clip portable v1 artwork, not a raw photograph or automatic AI generation. GNOME and AppKit integration is pending.
+Custom Cat import and selection were removed in v0.9.0. Boncuk removes recognized legacy custom-cat ZIPs from its own local character store when the app starts. The built-in artwork and ordinary settings are preserved.
+

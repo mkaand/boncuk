@@ -13,6 +13,7 @@ def package(runtime, output):
     if output.exists():
         raise ValueError("choose new output")
     shutil.copytree(ROOT / "preview/linux/gnome", output)
+    shutil.copyfile(ROOT / "docs/images/boncuk-photo.jpg", output / "boncuk-photo.jpg")
     (output / "frames").mkdir()
     (output / "contract").mkdir()
     for name in ("runtime.json", "behavior.json", "boncuk-portable.json"):
@@ -41,3 +42,4 @@ if __name__=="__main__":
     parser.add_argument("output",type=Path)
     args=parser.parse_args()
     print(package(args.runtime,args.output))
+
