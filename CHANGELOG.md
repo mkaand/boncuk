@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.2
+
+- Show the approved dedication, version and GitHub link in GNOME and macOS About, preserving the photo's proportions and allowing scrolling on smaller displays.
+
 ## 0.9.1
 
 - Display the approved Boncuk dedication and a clickable GitHub link in the Windows About window.
