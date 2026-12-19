@@ -1,14 +1,14 @@
 # Microsoft Store and Mac App Store preparation
 
-Status: test packaging in progress. No developer account, production Store package, subscription, payment system, or Store listing has been created. This document does not authorize a release or change existing distribution or application behavior.
+Status: test packaging in progress. A Microsoft developer account and draft Boncuk Store listing exist. No production Store package has been submitted or published. This document does not authorize a release or change existing distribution or application behavior.
 
 Baseline: Boncuk v0.9.2, commit e8925311ab3fb0dd275be4f01c4461bd2a02f420.
 
 ## Windows
 
-- The existing Windows WPF executable is built in `.github/workflows/boncuk-preview.yml`. `tools/build_boncuk_msix.ps1` creates an unsigned MSIX using caller-supplied identity; CI uses test-only identity values. An actual Store identity, signed installation, startup, and Windows desktop tests are still needed.
+- The existing Windows WPF executable is built in `.github/workflows/boncuk-preview.yml`. `tools/build_boncuk_msix.ps1` creates an unsigned MSIX using caller-supplied identity; CI also builds a candidate with the reserved Store identity. Signed installation, startup, and Windows desktop tests are still needed.
 - The current optional startup implementation in `preview/windows/Startup.cs` writes to the current user's Run registry key. Test a packaged build and preserve the user's startup choice; assess the supported packaged startup task mechanism before selecting an implementation.
-- Reserve the name and obtain package identity and publisher values from Partner Center. Do not invent a publisher identity.
+- The Boncuk name is reserved and package identity values are configured for the isolated CI candidate.
 - Build an MSIX and verify installation, update, removal, startup, settings, system tray, animations, fullscreen behavior, and Screen Saver Mode on Windows. Also test migration and coexistence with the existing portable build.
 - Prepare English product description, real screenshots, app logo, age rating, support contact and privacy disclosures. Do not claim certification until certification is complete.
 - Microsoft re-signs Store MSIX packages after certification. This does not sign the existing standalone GitHub EXE.
@@ -34,22 +34,24 @@ Sources:
 - https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy/
 - https://developer.apple.com/help/account/certificates/create-developer-id-certificates/
 
-## Store subscription decision
+## Microsoft Store purchase and trial decision
 
-The owner selected a seven-day free trial followed by a EUR 5 annual auto-renewing subscription, subject to Store availability and price tiers. When the trial or subscription expires, the animation should stop and a renewal screen should be shown. Store integration, license verification, and offline handling are not implemented or tested yet. The free downloadable source should remain buildable. When paid distribution is ready, the owner intends to remove prebuilt GitHub releases; do not remove them during preparation.
+The owner selected a seven-day time-limited trial followed by a one-time EUR 5 purchase through the Microsoft Store app listing. This replaces the earlier annual subscription proposal. Do not create a subscription add-on or configure an automatically renewing payment.
 
-- Microsoft supports a one-year subscription and a one-week trial, subject to the available combinations in Partner Center. Microsoft says some trial periods are unavailable for some subscription periods. Confirm the exact combination and price tier in the account before claiming it is available. The trial needs a payment instrument and converts to a paid subscription unless canceled. Microsoft documentation says the trial cannot be changed after publishing the add-on.
-- Apple allows subscription introductory free trials, but an auto-renewing subscription must provide ongoing value. Review eligibility for Boncuk's actual offering without inventing new services or promising updates.
-- Apple requires the Paid Apps Agreement, banking and tax information for in-app purchases. Microsoft account type must match the owner's circumstances; an individual account is for distribution unrelated to a business, trade or profession. A paid offer alone does not settle the classification.
-- Both stores require their respective purchase and entitlement integration. Microsoft documents cached licenses when offline; test first acquisition, expiry, renewal, cancellation and offline behavior before promising offline operation. Apple StoreKit offline behavior remains to be verified.
-- Do not alter the existing free GitHub releases or existing user access without a separate product decision. Decide whether store-only paid distribution is appropriate, and verify that its distribution and artwork rights are sufficient.
-- English-language listing is the target. Turkey may be included in distribution; worldwide distribution is the current direction.
-- Existing Boncuk art and photos require an explicit rights inventory and clearance for paid distribution. Keep third-party Yoko artwork separate.
+When a trial expires while Boncuk is running, the owner wants animation stopped and a purchase option displayed. Microsoft documents Store-managed purchase prompts when an expired trial is launched, but this behavior must be validated for Boncuk's packaged WPF app. License handling during runtime, offline behavior, startup, and physical device testing remain outstanding. No paid Store listing has been published.
+
+Store license APIs need a Store-issued license for realistic testing; distinguish a failure to obtain a license from an expired trial. The source should remain buildable. Once paid distribution is ready, the owner intends to remove prebuilt GitHub releases; do not remove them during preparation.
+
+- Configure the parent app at a one-time EUR 5 price tier (verify availability) and select a time-limited seven-day app trial. The exact market price may vary.
+- Use `Windows.Services.Store` to assess the app license and updates when appropriate. Do not claim trial behavior is implemented until end-to-end tested on a Store-issued license.
+- Microsoft account type and payment and tax profile requirements must be satisfied.
+- English-language listing is the target. Turkey can be included; worldwide distribution is the current direction.
+- Verify distribution and artwork rights for paid distribution. Keep third-party Yoko artwork separate.
+- Apple store pricing and trial mechanisms must be verified independently. No Apple-specific pricing configuration has been finalized.
 
 Sources:
-- https://learn.microsoft.com/en-us/windows/uwp/monetize/enable-subscription-add-ons-for-your-app
+- https://learn.microsoft.com/en-us/windows/uwp/monetize/implement-a-trial-version-of-your-app
+- https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/price-and-availability
 - https://learn.microsoft.com/en-us/uwp/api/windows.services.store.storecontext.getapplicenseasync
 - https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account
 - https://developer.apple.com/app-store/review/guidelines/
-- https://developer.apple.com/help/app-store-connect/configure-in-app-purchase-settings/overview-for-configuring-in-app-purchases/
-- https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/manage-availability-for-your-app-on-the-app-store/
