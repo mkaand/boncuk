@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.8.2-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.8.3-orange)](VERSION)
 [![Multiplatform CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -48,7 +48,7 @@ The original 40 PNGs remain intact. The shared portable runtime contains nine cl
 
 ## Download and run
 
-**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.8.2 is the current release for GNOME 46 Screen Saver activation improvements and a manual preview. Physical acceptance remains pending. Published v0.8.0 and older releases remain available. All four platforms are built from the same canonical version and commit. This is not v1.0 Stable.
+**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.8.3 is the development candidate adding Screen Saver Mode preview to Windows. v0.8.2 remains published. Physical acceptance remains pending. Published v0.8.0 and older releases remain available. All four platforms are built from the same canonical version and commit. This is not v1.0 Stable.
 
 | Platform | Preview | Instructions |
 | --- | --- | --- |
@@ -114,3 +114,5 @@ The stable Windows EXE must have a trusted timestamped Authenticode signature; S
 The [MIT license](LICENSE) covers source code, with upstream copyright notices preserved. The inherited [Yoko artwork terms](LICENSE-ASSETS.md) are separate; Yoko artwork is not shipped in Boncuk Windows packages. Original Boncuk pixel art is publicly viewable by owner authorization; a separate standalone artwork reuse license has not yet been chosen. Real reference photographs and videos remain private.
 
 Feedback and contributions are welcome through GitHub pull requests.
+
+Windows v0.8.3 adds **Screen Saver Mode → Preview now** in the tray menu. The preview does not request the display-awake inhibitor or Windows lock and does not modify preferences. GNOME's Preview now is separately available; GNOME Shell can require logout/login after an extension upgrade. Physical GUI acceptance remains pending.

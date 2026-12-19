@@ -28,9 +28,9 @@ namespace Boncuk {
         private readonly Func<Preferences> preferences;
         private readonly Func<bool> allowed;
         private readonly Action<string> report;
-        private readonly DispatcherTimer timer;
+        private readonly DispatcherTimer timer, previewTimer;
         private readonly List<Window> backgrounds = new List<Window>();
-        private bool awake, locked, suspended, disposed, starting;
+        private bool awake, locked, suspended, disposed, starting, previewActive;
         private Drawing.Rectangle[] activeAreas;
         private uint? blockedInput, enteredInput;
         internal bool Active { get { return backgrounds.Count != 0; } }
@@ -39,6 +39,8 @@ namespace Boncuk {
             this.pet = pet; this.preferences = preferences; this.allowed = allowed; this.report = report;
             timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
             timer.Tick += delegate { Poll(); };
+            previewTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(1500) };
+            previewTimer.Tick += delegate { previewTimer.Stop(); StartPreview(); };
             SystemEvents.SessionSwitch += SessionSwitch;
             SystemEvents.PowerModeChanged += PowerChanged;
             SystemEvents.DisplaySettingsChanged += DisplaysChanged;
@@ -52,8 +54,13 @@ namespace Boncuk {
                 !ShouldEnter(false, true, 300000, 5) && !ShouldEnter(true, false, 300000, 5) &&
                 !ShouldEnter(true, true, 299999, 5) && ShouldEnter(true, true, 300000, 5) &&
                 !ShouldEnter(true, true, 300000, 0) &&
+                !ShouldStop(false, true, true) && ShouldStop(false, false, true) &&
+                ShouldStop(true, true, false) && !ShouldStop(true, false, true) &&
                 WorkArea(new Drawing.Rectangle(-1920, 0, 1920, 1080), new Drawing.Rectangle(-1920, 0, 1920, 1040)) == new Drawing.Rectangle(-1920, 0, 1920, 1040) &&
                 WorkArea(new Drawing.Rectangle(0, 0, 1920, 1080), new Drawing.Rectangle(48, 24, 1872, 1056)) == new Drawing.Rectangle(48, 24, 1872, 1056);
+        }
+        internal static bool ShouldStop(bool enabled, bool isPreview, bool permitted) {
+            return !permitted || (!isPreview && !enabled);
         }
         internal static Drawing.Rectangle WorkArea(Drawing.Rectangle monitor, Drawing.Rectangle available) {
             var area = Drawing.Rectangle.Intersect(monitor, available);
@@ -79,7 +86,7 @@ namespace Boncuk {
 
         internal void Configure() {
             if (disposed) return;
-            if (!preferences().SaverEnabled) { timer.Stop(); Stop(false); }
+            if (!preferences().SaverEnabled && !previewActive) { timer.Stop(); Stop(false); }
             else if (!timer.IsEnabled) timer.Start();
             if (!Allowed()) Stop(false);
         }
@@ -90,16 +97,38 @@ namespace Boncuk {
             if (!GetLastInputInfo(ref value)) { Stop(false); return; }
             var pref = preferences();
             if (Active) {
-                if (!pref.SaverEnabled || !Allowed()) Stop(false);
+                if (ShouldStop(pref.SaverEnabled, previewActive, Allowed())) Stop(false);
                 else if (enteredInput != value.Tick) Stop(true);
                 else if (!AreasUnchanged()) Stop(false);
                 return;
             }
+            if (!pref.SaverEnabled) { timer.Stop(); return; }
             if (blockedInput == value.Tick) return;
             if (!ShouldEnter(pref.SaverEnabled, Allowed(), IdleMilliseconds(unchecked((uint)Environment.TickCount), value.Tick), pref.SaverDelayMinutes)) return;
             blockedInput = value.Tick; // On a failed capture, retry only after actual input.
             try { Start(value.Tick, pref); }
             catch (Exception ex) { Stop(false); report("Screen Saver Mode could not start: " + ex.Message); }
+        }
+
+        internal void Preview() {
+            if (disposed) return;
+            previewTimer.Stop(); Stop(false);
+            // Allow the tray menu to close before capturing the desktop.
+            previewTimer.Start();
+        }
+        private void StartPreview() {
+            if (disposed) return;
+            if (!Allowed()) { report("Preview unavailable while Boncuk is paused, hidden or the session is locked."); return; }
+            var value = new LastInput { Size = (uint)Marshal.SizeOf(typeof(LastInput)), Tick = 0 };
+            if (!GetLastInputInfo(ref value)) { report("Preview could not read session activity."); return; }
+            blockedInput = value.Tick;
+            try {
+                previewActive = true;
+                Start(value.Tick, preferences());
+                if (!timer.IsEnabled) timer.Start();
+            } catch (Exception ex) {
+                Stop(false); report("Screen Saver preview could not start: " + ex.Message);
+            }
         }
 
         private static BitmapSource Blur(Drawing.Rectangle bounds) {
@@ -158,7 +187,7 @@ namespace Boncuk {
                     backgrounds.Add(window); window.Show();
                 }
                 enteredInput = input; activeAreas = areas;
-                if (pref.SaverKeepAwake) {
+                if (pref.SaverKeepAwake && !previewActive) {
                     awake = SetThreadExecutionState(Continuous | DisplayRequired) != 0;
                     if (!awake) report("Display wake assertion unavailable; system monitor timeout remains active.");
                 }
@@ -175,10 +204,14 @@ namespace Boncuk {
         }
 
         internal void Stop(bool userActivity) {
+            previewTimer.Stop();
+            bool wasPreview = previewActive;
+            previewActive = false;
+            if (!preferences().SaverEnabled) timer.Stop();
             if (!Active && !awake) return;
             // Ask Windows to lock before removing the decorative overlay. This
             // is a convenience action, not a guarantee of authentication.
-            if (userActivity && preferences().SaverLockOnExit && !locked && !LockWorkStation())
+            if (userActivity && !wasPreview && preferences().SaverLockOnExit && !locked && !LockWorkStation())
                 report("Windows could not lock the session. Use Win+L to lock it.");
             if (awake) { SetThreadExecutionState(Continuous); awake = false; }
             var windows = backgrounds.ToArray(); backgrounds.Clear(); enteredInput = null; activeAreas = null;
@@ -207,7 +240,7 @@ namespace Boncuk {
 
         public void Dispose() {
             if (disposed) return;
-            disposed = true; timer.Stop(); Stop(false);
+            disposed = true; previewTimer.Stop(); timer.Stop(); Stop(false);
             SystemEvents.SessionSwitch -= SessionSwitch;
             SystemEvents.PowerModeChanged -= PowerChanged;
             SystemEvents.DisplaySettingsChanged -= DisplaysChanged;
