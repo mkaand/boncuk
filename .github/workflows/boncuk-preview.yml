@@ -386,6 +386,7 @@ jobs:
           node --experimental-default-type=module --check "$dir/ambient.js"
           node --experimental-default-type=module --check "$dir/ambientGeometry.js"
           node --experimental-default-type=module tools/test_boncuk_gnome.mjs "$dir"
+          node --experimental-default-type=module tools/test_boncuk_gnome_ambient.mjs "$dir"
           mkdir "$RUNNER_TEMP/gnome-package"
           (cd "$dir" && zip -q -r "$RUNNER_TEMP/gnome-package/Boncuk-GNOME46.zip" .)
           unzip -t "$RUNNER_TEMP/gnome-package/Boncuk-GNOME46.zip"

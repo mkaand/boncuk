@@ -165,6 +165,8 @@ export default class Boncuk extends Extension {
             saverAwake.connect('toggled',(_,v)=>{this._prefs.saverKeepAwake=v;updateSaver();});
             saverLock.connect('toggled',(_,v)=>{this._prefs.saverLockOnExit=v;updateSaver();});
             saverMenu.menu.addMenuItem(saverEnabled);
+            const preview=saverMenu.menu.addAction('Preview now',()=>this._ambient?.preview());
+            preview.setSensitive(!!this._ambient);
             const delayItems=[];
             const syncDelay=()=>{for(const [delay,item] of delayItems)item.setOrnament(delay===this._prefs.saverDelayMinutes?PopupMenu.Ornament.DOT:PopupMenu.Ornament.NONE);};
             saverMenu.menu.addMenuItem(new PopupMenu.PopupMenuItem('Start after inactivity',{reactive:false,can_focus:false}));
@@ -181,7 +183,7 @@ export default class Boncuk extends Extension {
                 saverLock.setSensitive(this._ambient.canLock);
             });
             this._signals.push([Main.layoutManager,Main.layoutManager.connect('monitors-changed',()=>{this._ambient?.reset();this._refresh();})]);
-            this._signals.push([global.display,global.display.connect('workareas-changed',()=>{this._ambient?.reset();this._refresh();})]);
+            this._signals.push([global.display,global.display.connect('workareas-changed',()=>{this._ambient?.workareasChanged();this._refresh();})]);
             this._signals.push([global.display,global.display.connect('in-fullscreen-changed',()=>this._refresh())]);
             this._signals.push([Main.overview,Main.overview.connect('showing',()=>this._refresh())]);
             this._signals.push([Main.overview,Main.overview.connect('hidden',()=>this._refresh())]);
