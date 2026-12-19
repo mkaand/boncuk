@@ -48,7 +48,7 @@ The original 40 PNGs remain intact. The shared portable runtime contains nine cl
 
 ## Download and run
 
-**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.8.1 is the development candidate for taskbar-safe ambient blur and a GNOME 46 graphical Debian installer. Published v0.8.0 and older releases remain available. All four platforms are built from the same canonical version and commit. This is not v1.0 Stable.
+**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.8.1 is the owner-approved development prerelease for taskbar-safe ambient blur and a GNOME 46 graphical Debian installer. Published v0.8.0 and older releases remain available. All four platforms are built from the same canonical version and commit. This is not v1.0 Stable.
 
 | Platform | Preview | Instructions |
 | --- | --- | --- |
@@ -93,7 +93,7 @@ The frozen experimental Qt build is not distributed as a product until dependenc
 | v0.7.x Custom Pet Platform | Native import across hosts; physical acceptance and user-friendly names pending |
 | Character creation tools | Planned; photos to reviewed pixel art and validated animation package |
 | v0.8.0 development prerelease | OP-014 and OP-015; Screen Saver Mode remains experimental, physical acceptance pending |
-| v0.8.1 development candidate | OP-017: desktop work-area blur, graphical GNOME 46 Debian package; physical acceptance pending |
+| v0.8.1 development prerelease | OP-017: desktop work-area blur, graphical GNOME 46 Debian package; physical acceptance pending |
 | Sprint 12 / v1.0 Stable | Trusted Windows signing, SmartScreen acceptance, license audit and official release required |
 
 See [development plan](docs/BONCUK_PLAN.md), [changelog](CHANGELOG.md) and [signing policy](docs/CODE_SIGNING.md).

@@ -30,7 +30,7 @@ Windows uses session idle time, in-memory strongly downsampled captures across d
 
 X11 uses XScreenSaver idle queries and memory-only downsampled screen captures. Requires a verifiable unlocked logind session (no screen saver over an unknown lock state), and uses logind's native lock request if available; display-awake uses XScreenSaverSuspend (client-scoped saver/DPMS suspension, released on disconnect) only for a recognized GNOME X11 session with automatic locking already disabled; unknown desktops or lock policy visibly disable the option. macOS uses AppKit behind-window material and an IOPM display assertion; no screenshot permission needed. macOS lock-on-exit is visibly unavailable pending a supported native lock mechanism. OS authentication is not implemented in Boncuk; the optional native lock request is a convenience, not an authenticated barrier or guarantee that input cannot reach another application.
 
-All defaults remain OFF with a 5-minute selected delay. Real monitor timeout, compositing, wake assertions, lock behavior, and multi-monitor acceptance are pending physical tests. v0.8.0 is published as an unsigned development prerelease; no v0.8.1 publication is authorized by this candidate branch.
+All defaults remain OFF with a 5-minute selected delay. Real monitor timeout, compositing, wake assertions, lock behavior, and multi-monitor acceptance are pending physical tests. v0.8.0 is published as an unsigned development prerelease; v0.8.1 publication is owner-approved subject to the complete CI gate.
 
 X11 API reference: https://xorg.freedesktop.org/archive/X11R7.5/doc/man/man3/XScreenSaverUnregister.3.html
 
