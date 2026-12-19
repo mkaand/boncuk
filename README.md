@@ -48,7 +48,7 @@ The original 40 PNGs remain intact. The shared portable runtime contains nine cl
 
 ## Download and run
 
-**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.8.2 is a development candidate for GNOME 46 Screen Saver activation and a manual preview. v0.8.1 is the latest published development prerelease. Published v0.8.0 and older releases remain available. All four platforms are built from the same canonical version and commit. This is not v1.0 Stable.
+**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.8.2 is the current release for GNOME 46 Screen Saver activation improvements and a manual preview. Physical acceptance remains pending. Published v0.8.0 and older releases remain available. All four platforms are built from the same canonical version and commit. This is not v1.0 Stable.
 
 | Platform | Preview | Instructions |
 | --- | --- | --- |
@@ -94,7 +94,7 @@ The frozen experimental Qt build is not distributed as a product until dependenc
 | Character creation tools | Planned; photos to reviewed pixel art and validated animation package |
 | v0.8.0 development prerelease | OP-014 and OP-015; Screen Saver Mode remains experimental, physical acceptance pending |
 | v0.8.1 development prerelease | OP-017: desktop work-area blur and graphical GNOME 46 Debian package |
-| v0.8.2 development candidate | GNOME Screen Saver activation fix and Preview now; physical acceptance pending |
+| v0.8.2 release | GNOME Screen Saver activation fix and Preview now; physical acceptance pending |
 | Sprint 12 / v1.0 Stable | Trusted Windows signing, SmartScreen acceptance, license audit and official release required |
 
 See [development plan](docs/BONCUK_PLAN.md), [changelog](CHANGELOG.md) and [signing policy](docs/CODE_SIGNING.md).
