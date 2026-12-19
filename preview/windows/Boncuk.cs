@@ -8,6 +8,7 @@ using System.Threading;
 using System.Security.Principal;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -15,6 +16,39 @@ using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 
 namespace Boncuk {
+    internal static class AboutView {
+        internal const string GitHubUrl = "https://github.com/mkaand/boncuk";
+        internal const string Story = "I created this application inspired by my British Shorthair boy, Boncuk, who was born on January 3, 2024.\n\n" +
+            "Boncuk is a very special part of my family, bringing love and joy into my life. Every day I spend with him means so much to me.\n\n" +
+            "With this little application, I wanted to bring Boncuk onto my screen and share some of the happiness he brings me. I hope he brings a smile to your face, too.\n\n" +
+            "I’m so glad you’re in my life, Boncuk. ❤️";
+
+        internal static StackPanel Build(Action<string> openLink, out Hyperlink link) {
+            var panel = new StackPanel { Margin = new Thickness(18) };
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Boncuk.Photo")) {
+                if (stream == null) throw new InvalidDataException("Missing Boncuk photograph");
+                var image = new JpegBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
+                image.Freeze();
+                panel.Children.Add(new Image { Source = image, Height = 180, Stretch = Stretch.Uniform });
+            }
+            panel.Children.Add(new TextBlock { Text = "Boncuk v" + VersionInfo.Label + "\nA little purr in every pixel.", Margin = new Thickness(0, 12, 0, 0), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap });
+            panel.Children.Add(new TextBlock { Text = Story, Margin = new Thickness(0, 16, 0, 0), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap });
+            panel.Children.Add(new TextBlock { Text = "Developed with ChatGPT, directed by mkaand.\nFork of DeskLoaf by freakme83.\nMIT source code.", Margin = new Thickness(0, 16, 0, 0), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap });
+            link = new Hyperlink(new Run(GitHubUrl)) { NavigateUri = new Uri(GitHubUrl) };
+            link.Click += delegate(object sender, RoutedEventArgs e) { openLink(GitHubUrl); e.Handled = true; };
+            var linkText = new TextBlock { TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 8, 0, 0) };
+            linkText.Inlines.Add(link); panel.Children.Add(linkText);
+            return panel;
+        }
+
+        internal static bool SelfTest() {
+            string opened = null; Hyperlink link;
+            var panel = Build(url => opened = url, out link);
+            link.RaiseEvent(new RoutedEventArgs(Hyperlink.ClickEvent));
+            return panel.Children.Count == 5 && panel.Children[0] is Image &&
+                ((TextBlock)panel.Children[2]).Text == Story && link.NavigateUri.AbsoluteUri == GitHubUrl && opened == GitHubUrl;
+        }
+    }
     internal static class LegacyCustomCleanup {
         internal static void Run() {
             string parent = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Boncuk");
@@ -64,6 +98,7 @@ namespace Boncuk {
                     return 0;
                 }
                 if (args.Length == 2 && args[0] == "--benchmark") return Benchmark.Run(Path.GetFullPath(args[1]));
+                if (args.Length == 1 && args[0] == "--self-test-about") return AboutView.SelfTest() ? 0 : 1;
                 bool diagnostic = args.Contains("--validate") || args.Contains("--self-test");
                 string fixtureRoot = null;
                 if (args.Length == 3 && diagnostic && args[1] == "--fixture-dir") fixtureRoot = Path.GetFullPath(args[2]);
@@ -88,7 +123,7 @@ namespace Boncuk {
                     } finally { instance.ReleaseMutex(); }
                 }
             } catch (Exception ex) {
-                if (!args.Contains("--validate") && !args.Contains("--self-test") && !args.Contains("--export-icon") && !args.Contains("--benchmark")) MessageBox.Show(ex.Message, "Boncuk", MessageBoxButton.OK, MessageBoxImage.Error);
+                if (!args.Contains("--validate") && !args.Contains("--self-test") && !args.Contains("--self-test-about") && !args.Contains("--export-icon") && !args.Contains("--benchmark")) MessageBox.Show(ex.Message, "Boncuk", MessageBoxButton.OK, MessageBoxImage.Error);
                 return 1;
             }
         }
@@ -887,15 +922,14 @@ namespace Boncuk {
             window.ShowDialog();
         }
         private void ShowAbout() {
-            var panel = new StackPanel { Margin = new Thickness(18) };
-            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Boncuk.Photo")) {
-                if (stream == null) throw new InvalidDataException("Missing Boncuk photograph");
-                var image = new JpegBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
-                image.Freeze();
-                panel.Children.Add(new Image { Source = image, Height = 230, Stretch = Stretch.Uniform });
-            }
-            panel.Children.Add(new TextBlock { Text = "Boncuk v" + VersionInfo.Label + "\nA little purr in every pixel.\n\nDeveloped with ChatGPT, directed by mkaand.\nFork of DeskLoaf by freakme83.\n\nMIT source code.\nhttps://github.com/mkaand/boncuk", Margin = new Thickness(0, 12, 0, 0), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap });
-            new Window { Title = "About Boncuk", Width = 430, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterScreen, ResizeMode = ResizeMode.NoResize, Content = panel }.ShowDialog();
+            Hyperlink link;
+            var panel = AboutView.Build(url => {
+                try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+                catch (Exception ex) { MessageBox.Show("Could not open the link: " + ex.Message, "About Boncuk", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            }, out link);
+            link.ToolTip = "Open Boncuk on GitHub";
+            var scroll = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            new Window { Title = "About Boncuk", Width = 500, Height = Math.Min(720, Math.Max(300, SystemParameters.WorkArea.Height - 40)), WindowStartupLocation = WindowStartupLocation.CenterScreen, ResizeMode = ResizeMode.CanResize, Content = scroll }.ShowDialog();
         }
 
         private void OpenSettings() {

@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.9.0-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.9.1-orange)](VERSION)
 [![Multiplatform CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -60,7 +60,7 @@ The original 40 PNGs remain intact. The shared portable runtime contains nine cl
 
 ## Download and run
 
-**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.9.0 removes Custom Cat import and shows the real Boncuk in About. Previous versions remain available. All four platforms use the same canonical version and commit; platform-specific physical acceptance remains necessary.
+**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.9.1 adds Boncuk's story and a clickable GitHub link to the Windows About window. Previous versions remain available. All four platforms use the same canonical version and commit; platform-specific physical acceptance remains necessary.
 
 | Platform | Preview | Instructions |
 | --- | --- | --- |
