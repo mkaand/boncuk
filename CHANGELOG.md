@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1
+
+- Display the approved Boncuk dedication and a clickable GitHub link in the Windows About window.
+- Keep the About content accessible on smaller displays with a scrollable window.
+
 ## 0.9.0
 
 - Remove Custom Cat import and selection from the desktop hosts and release assets.

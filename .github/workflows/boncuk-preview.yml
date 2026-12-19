@@ -65,7 +65,7 @@ jobs:
           $versionSource = Join-Path $env:RUNNER_TEMP 'BoncukVersion.cs'
           $bootstrap = Join-Path $env:RUNNER_TEMP 'BoncukIconBuilder.exe'
           $icon = Join-Path $env:RUNNER_TEMP 'Boncuk.ico'
-          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$bootstrap") @refs $source $pref $startup $motion $diag $saver $versionSource
+          & $csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$bootstrap") @refs $source $pref $startup $motion $diag $saver $versionSource
           if ($LASTEXITCODE -ne 0) { throw 'Icon builder compilation failed' }
           $p = Start-Process -FilePath $bootstrap -ArgumentList @('--export-icon', ('"' + $icon + '"')) -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path $icon)) { throw 'Paw icon export failed' }
@@ -88,7 +88,7 @@ jobs:
           $resources += "/resource:$((Resolve-Path 'docs/images/boncuk-photo.jpg').Path),Boncuk.Photo"
           $resources += "/resource:$((Resolve-Path 'preview/windows/walk-contour-mask.txt').Path),Boncuk.WalkContourMask"
           $resources += "/resource:$((Resolve-Path 'preview/windows/asset-manifest.json').Path),Boncuk.AssetManifest"
-          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") ("/win32icon:$icon") @refs @resources $source $pref $startup $motion $diag $saver $versionSource
+          & $csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") ("/win32icon:$icon") @refs @resources $source $pref $startup $motion $diag $saver $versionSource
           if ($LASTEXITCODE -ne 0) { throw 'C# compilation failed' }
           $expected = (Get-Content VERSION -Raw).Trim()
           $product = (Get-Item (Join-Path $out 'Boncuk.exe')).VersionInfo.ProductVersion
@@ -157,7 +157,7 @@ jobs:
           }
           if ($assembly.GetManifestResourceNames() -notcontains 'Boncuk.License') { throw 'Embedded license missing' }
           if (@(Get-ChildItem (Join-Path $PWD 'dist') -Force).Count -ne 1) { throw 'Expected standalone EXE only' }
-          foreach ($mode in @('--validate','--self-test')) {
+          foreach ($mode in @('--validate','--self-test','--self-test-about')) {
             $p = Start-Process -FilePath $exe -ArgumentList $mode -WorkingDirectory (Join-Path $PWD 'dist') -PassThru -Wait
             if ($p.ExitCode -ne 0) { throw "Standalone test failed: $mode" }
           }
@@ -459,7 +459,7 @@ jobs:
         run: |
           set -euo pipefail
           version="$(tr -d '\r\n' < VERSION)"
-          if [[ "$version" != '0.9.0' ]]; then
+          if [[ "$version" != '0.9.1' ]]; then
             echo "No owner-approved release for this version."
             exit 0
           fi
@@ -492,7 +492,7 @@ jobs:
           set -euo pipefail
           version="$(tr -d '\r\n' < VERSION)"
           # This approval is for this version only, not future automatic releases.
-          if [[ "$version" != '0.9.0' ]]; then exit 0; fi
+          if [[ "$version" != '0.9.1' ]]; then exit 0; fi
           tag="v$version"
           actual="$(git ls-remote --tags origin "refs/tags/$tag" | cut -f1)"
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -501,7 +501,7 @@ jobs:
           fi
           [[ "$actual" == "$GITHUB_SHA" ]]
           (cd release-assets && sha256sum -c SHA256SUMS.txt)
-          gh release create "$tag" --verify-tag --draft --title "Boncuk $tag" --notes-file docs/RELEASE_0.9.0.md release-assets/*
+          gh release create "$tag" --verify-tag --draft --title "Boncuk $tag" --notes-file docs/RELEASE_0.9.1.md release-assets/*
           test "$(gh release view "$tag" --json assets --jq '.assets | length')" = 9
           gh release edit "$tag" --draft=false --prerelease=false --latest
 
