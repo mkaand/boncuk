@@ -415,9 +415,9 @@ final class Host: NSObject, NSApplicationDelegate {
     }
 }
 
-func removeLegacyCats() throws {
+func removeLegacyCats(_ overrideParent:URL? = nil) throws {
     let fm=FileManager.default
-    let parent=fm.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("Boncuk")
+    let parent=overrideParent ?? fm.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("Boncuk")
     let root=parent.appendingPathComponent("characters")
     if !fm.fileExists(atPath:root.path){return}
     for folder in [parent,root] {
@@ -434,6 +434,20 @@ func removeLegacyCats() throws {
     if try fm.contentsOfDirectory(atPath:root.path).isEmpty {try fm.removeItem(at:root)}
 }
 
+func testLegacyCleanup() throws {
+    let fm=FileManager.default
+    let parent=fm.temporaryDirectory.appendingPathComponent("Boncuk-cleanup-test-"+UUID().uuidString)
+    let root=parent.appendingPathComponent("characters")
+    defer{try? fm.removeItem(at:parent)}
+    try fm.createDirectory(at:root,withIntermediateDirectories:true)
+    let zip=root.appendingPathComponent(String(repeating:"a",count:64)+".zip")
+    let selection=root.appendingPathComponent("selected.txt"), keep=root.appendingPathComponent("keep.txt")
+    try Data("fixture".utf8).write(to:zip);try Data("fixture".utf8).write(to:selection);try Data("keep".utf8).write(to:keep)
+    try removeLegacyCats(parent);try removeLegacyCats(parent)
+    let contents=try Data(contentsOf:keep)
+    try verify(!fm.fileExists(atPath:zip.path) && !fm.fileExists(atPath:selection.path) && contents==Data("keep".utf8))
+}
+
 func verify(_ condition: @autoclosure () -> Bool) throws {
     if !condition() { throw CocoaError(.fileReadCorruptFile) }
 }
@@ -442,6 +456,7 @@ do {
     let manifest = try Manifest.load(root)
     let images = try loadImages(manifest,root:root)
     if CommandLine.arguments.contains("--self-test") {
+        try testLegacyCleanup()
         try verify(images.count == 110)
         try verify(Engine.autonomousSelfTest(manifest))
         let e = Engine(manifest,rng:{0.5})

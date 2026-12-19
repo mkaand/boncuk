@@ -371,6 +371,7 @@ jobs:
           python tools/export_boncuk_gnome.py "$RUNNER_TEMP/gnome-runtime" "$dir"
           sudo apt-get update
           sudo apt-get install -y gjs gir1.2-gdkpixbuf-2.0
+          gjs -m tools/test_legacy_gnome.js "$dir"
           node --experimental-default-type=module --check "$dir/extension.js"
           node --experimental-default-type=module --check "$dir/ambient.js"
           node --experimental-default-type=module --check "$dir/ambientGeometry.js"
@@ -458,7 +459,7 @@ jobs:
         run: |
           set -euo pipefail
           version="$(tr -d '\r\n' < VERSION)"
-          if [[ "$version" != '0.8.3' ]]; then
+          if [[ "$version" != '0.9.0' ]]; then
             echo "No owner-approved release for this version."
             exit 0
           fi
@@ -491,7 +492,7 @@ jobs:
           set -euo pipefail
           version="$(tr -d '\r\n' < VERSION)"
           # This approval is for this version only, not future automatic releases.
-          if [[ "$version" != '0.8.3' ]]; then exit 0; fi
+          if [[ "$version" != '0.9.0' ]]; then exit 0; fi
           tag="v$version"
           actual="$(git ls-remote --tags origin "refs/tags/$tag" | cut -f1)"
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -500,7 +501,7 @@ jobs:
           fi
           [[ "$actual" == "$GITHUB_SHA" ]]
           (cd release-assets && sha256sum -c SHA256SUMS.txt)
-          gh release create "$tag" --verify-tag --draft --title "Boncuk $tag" --notes-file docs/RELEASE_0.8.3.md release-assets/*
-          test "$(gh release view "$tag" --json assets --jq '.assets | length')" = 10
+          gh release create "$tag" --verify-tag --draft --title "Boncuk $tag" --notes-file docs/RELEASE_0.9.0.md release-assets/*
+          test "$(gh release view "$tag" --json assets --jq '.assets | length')" = 9
           gh release edit "$tag" --draft=false --prerelease=false --latest
 

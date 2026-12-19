@@ -18,25 +18,40 @@ namespace Boncuk {
     internal static class LegacyCustomCleanup {
         internal static void Run() {
             string parent = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Boncuk");
-            string root = Path.Combine(parent, "characters");
-            if (!Directory.Exists(root)) return;
             try {
-                if ((File.GetAttributes(parent) & FileAttributes.ReparsePoint) != 0 ||
-                    (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
-                    throw new IOException("The old character folder is a link.");
-                foreach (string file in Directory.GetFiles(root)) {
-                    string name = Path.GetFileName(file);
-                    bool zip = name.Length == 68 && name.EndsWith(".zip", StringComparison.Ordinal) &&
-                        name.Substring(0, 64).All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'));
-                    if ((zip || name == "selected.txt") && (File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0)
-                        File.Delete(file);
-                }
-                if (!Directory.EnumerateFileSystemEntries(root).Any()) Directory.Delete(root);
+                RemoveFrom(parent);
             } catch (IOException ex) {
                 MessageBox.Show("Boncuk could not remove its old custom cat data: " + ex.Message, "Boncuk", MessageBoxButton.OK, MessageBoxImage.Warning);
             } catch (UnauthorizedAccessException ex) {
                 MessageBox.Show("Boncuk could not remove its old custom cat data: " + ex.Message, "Boncuk", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
+        }
+        private static void RemoveFrom(string parent) {
+            string root = Path.Combine(parent, "characters");
+            if (!Directory.Exists(root)) return;
+            if ((File.GetAttributes(parent) & FileAttributes.ReparsePoint) != 0 ||
+                (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("The old character folder is a link.");
+            foreach (string file in Directory.GetFiles(root)) {
+                string name = Path.GetFileName(file);
+                bool zip = name.Length == 68 && name.EndsWith(".zip", StringComparison.Ordinal) &&
+                    name.Substring(0, 64).All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'));
+                if ((zip || name == "selected.txt") && (File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0)
+                    File.Delete(file);
+            }
+            if (!Directory.EnumerateFileSystemEntries(root).Any()) Directory.Delete(root);
+        }
+        internal static bool SelfTest() {
+            string parent = Path.Combine(Path.GetTempPath(), "Boncuk-cleanup-test-" + Guid.NewGuid().ToString("N"));
+            string root = Path.Combine(parent, "characters");
+            try {
+                Directory.CreateDirectory(root);
+                string zip = Path.Combine(root, new string('a', 64) + ".zip");
+                string selection = Path.Combine(root, "selected.txt"), keep = Path.Combine(root, "keep.txt");
+                File.WriteAllText(zip, "fixture"); File.WriteAllText(selection, "fixture"); File.WriteAllText(keep, "keep");
+                RemoveFrom(parent); RemoveFrom(parent);
+                return !File.Exists(zip) && !File.Exists(selection) && File.ReadAllText(keep) == "keep";
+            } finally { if (Directory.Exists(parent)) Directory.Delete(parent, true); }
         }
     }
     internal static class Program {
@@ -89,7 +104,7 @@ namespace Boncuk {
                     using (var icon = PawIcon.Create()) {
                         if (icon.Width != 32 || icon.Height != 32) return 1;
                     }
-                    if (WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
+                    if (!LegacyCustomCleanup.SelfTest() || WalkCadence.FrameCount != 24 || WalkCadence.Duration(0) != 30 ||
                         WalkCadence.Duration(23) != 30 || WalkCadence.CycleMs != 720 ||
                         Math.Abs(WalkCadence.DistancePerFrame - 2.0) > 0.001 || !Behavior.SelfTest() || !Behavior.TimingSelfTest() || !SpritePixels.SelfTest() || !Transition.SelfTest() || !WalkClock.SelfTest() || !Fullscreen.SelfTest() || !RuntimeSample.SelfTest() || !Preferences.SelfTest() || !AmbientSaver.SelfTest() || !InstanceSelfTest() || !DisplayGeometry.SelfTest() || !Startup.SelfTest() || !PoseMotion.SelfTest() || !rest.VerifyMotion(fixtureRoot == null)) return 1;
                     return 0;
