@@ -120,6 +120,20 @@ jobs:
           New-Item -ItemType Directory -Path $out | Out-Null
           $version = (Get-Content VERSION -Raw).Trim() + '.0'
           & ./tools/build_boncuk_msix.ps1 -Executable dist/Boncuk.exe -Icon (Join-Path $env:RUNNER_TEMP 'Boncuk.ico') -Output (Join-Path $out 'Boncuk-Store-candidate.msix') -IdentityName 'KaanDoan.Boncuk' -Publisher 'CN=C3DE5DB2-4990-45BE-9E0C-674AD2BA9D19' -PublisherDisplayName 'Kaan Doğan' -Version $version
+          $candidate = Join-Path $out 'Boncuk-Store-candidate.msix'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [IO.Compression.ZipFile]::OpenRead($candidate)
+          try {
+            $reader = [IO.StreamReader]::new($archive.GetEntry('AppxManifest.xml').Open())
+            try { [xml]$xml = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            if ($xml.Package.Identity.Name -cne 'KaanDoan.Boncuk' -or
+                $xml.Package.Identity.Publisher -cne 'CN=C3DE5DB2-4990-45BE-9E0C-674AD2BA9D19' -or
+                $xml.Package.Properties.PublisherDisplayName -cne 'Kaan Doğan' -or
+                $xml.Package.Identity.Version -cne $version) { throw 'Store identity mismatch' }
+            $stream = $archive.GetEntry('Boncuk.exe').Open()
+            try { $packedHash = (Get-FileHash -Algorithm SHA256 -InputStream $stream).Hash } finally { $stream.Dispose() }
+            if ($packedHash -ne (Get-FileHash -Algorithm SHA256 'dist/Boncuk.exe').Hash) { throw 'MSIX executable does not match CI build' }
+          } finally { $archive.Dispose() }
           $sum = (Get-FileHash -Algorithm SHA256 (Join-Path $out 'Boncuk-Store-candidate.msix')).Hash.ToLowerInvariant()
           "$sum  Boncuk-Store-candidate.msix" | Set-Content -Encoding utf8 (Join-Path $out 'SHA256SUMS.txt')
       - uses: actions/upload-artifact@v4
