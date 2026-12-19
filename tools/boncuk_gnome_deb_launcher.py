@@ -3,7 +3,7 @@
 
 No sudo, Shell reset, background service, or changes to other extensions.
 A legacy per-user install is relocated only after a graphical confirmation;
-preferences and imported characters live outside the extension directory.
+preferences live outside the extension directory.
 """
 import json
 import os
@@ -61,7 +61,7 @@ def launch(data, system=SYSTEM, run=command, message=dialog):
                 raise ValueError("UUID mismatch")
         except (OSError, ValueError, AttributeError):
             return fail("The older Boncuk extension could not be verified. No files were changed.")
-        if not message("question", "An older per-user Boncuk installation was found. Move its extension files to a recoverable backup and use the new system package? Your settings and custom cats stay in place. You may need to sign out and sign in again."):
+        if not message("question", "An older per-user Boncuk installation was found. Move its extension files to a recoverable backup and use the new system package? Your settings stay in place. You may need to sign out and sign in again."):
             return 0
         enabled = run("gnome-extensions", "list", "--enabled")
         if enabled.returncode:
@@ -111,3 +111,4 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

@@ -7,8 +7,6 @@ import shutil
 import subprocess
 import zipfile
 
-from build_custom_cat_template import example
-from boncuk_pet_package import validate_package
 from build_boncuk_gnome_deb import verify_deb
 
 
@@ -77,9 +75,6 @@ def assemble(artifacts, out, version, commit, run):
     shutil.copyfile(gnome/"Boncuk-GNOME46.run", out/(prefix+"-Linux-GNOME46.run"))
     shutil.copyfile(gnome_deb, out/(prefix+"-Linux-GNOME46.deb"))
     shutil.copyfile(mac_zip, out/(prefix+"-macOS-universal.zip"))
-    template = out/"Boncuk-Custom-Cat-Template.zip"
-    example(template)
-    validate_package(template)
     # Verify the source archive GitHub generates via git archive semantics.
     source = subprocess.check_output(["git","archive","--format=tar",commit])
     import io
@@ -92,12 +87,12 @@ def assemble(artifacts, out, version, commit, run):
     (out/"release-build-info.json").write_text(json.dumps({
         "version": version, "sourceCommit": commit, "runId": run,
         "windowsAuthenticode": "NotSigned", "macOS": "ad-hoc; not notarized",
-        "scope": "unsigned development release; all hosts share custom import; physical UI acceptance pending",
+        "scope": "unsigned release; physical UI acceptance pending",
         "assets": {p.name: digest(p) for p in sorted(out.iterdir())}
     }, indent=2)+"\n")
     (out/"SHA256SUMS.txt").write_text("".join(
         f"{digest(p)}  {p.name}\n" for p in sorted(out.iterdir())))
-    require(len(list(out.iterdir())) == 10, "unexpected release asset inventory")
+    require(len(list(out.iterdir())) == 9, "unexpected release asset inventory")
 
 
 if __name__ == "__main__":
@@ -109,3 +104,4 @@ if __name__ == "__main__":
     parser.add_argument("run")
     args = parser.parse_args()
     assemble(args.artifacts,args.output,args.version,args.commit,args.run)
+

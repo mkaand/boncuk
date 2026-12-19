@@ -8,17 +8,35 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import {Engine} from './engine.js';
 import {AmbientSaver} from './ambient.js';
 import {blend} from './pixels.js';
 import {preferences} from './preferences.js';
 import {diagnosticSummary} from './diagnostics.js';
-import {PetLibrary} from './customPet.js';
-import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
+
+function removeLegacyCats() {
+    const parent=Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_data_dir(),'boncuk']));
+    const root=parent.get_child('characters-gnome');
+    if(!root.query_exists(null))return;
+    const flags=Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS;
+    for(const folder of [parent,root]){
+        const type=folder.query_info('standard::type',flags,null).get_file_type();
+        if(type!==Gio.FileType.DIRECTORY)throw Error('Old character directory is not a directory');
+    }
+    const list=root.enumerate_children('standard::name,standard::type',flags,null);
+    try{let item;while((item=list.next_file(null))!==null){
+        const name=item.get_name();
+        if(item.get_file_type()===Gio.FileType.REGULAR &&
+           (name==='selected.txt'||/^[0-9a-f]{64}\.zip$/.test(name)))root.get_child(name).delete(null);
+    }}finally{list.close(null);}
+    try{root.delete(null);}catch(e){if(!e.matches(Gio.IOErrorEnum,Gio.IOErrorEnum.NOT_EMPTY))throw e;}
+}
 
 export default class Boncuk extends Extension {
     enable() {
         try {
+            try{removeLegacyCats();}catch(e){console.warn('Boncuk old character cleanup failed: '+e.message);}
             this._timer=0; this._signals=[]; this._images=new Map();
             this._diagTicks=0;this._diagDraws=0;this._diagStart=null;
             this._interactive=false;this._pointer=null;
@@ -45,12 +63,10 @@ export default class Boncuk extends Extension {
             this._engine.setActivity(this._prefs.activity);
             this._engine.setMode('Auto');
             this._policy=data.behavior;
-            this._pets=new PetLibrary(this.path);
-            const custom=this._pets.current();this._activeCat=custom?.id??'boncuk';
             // Decode once before starting animation; no file IO on each tick.
             for (const [clip,animation] of Object.entries(data.animations)) {
                 const frames=animation.frames.map((f,i)=>{
-                    const pix=custom?custom.frames.get(clip)[i]:GdkPixbuf.Pixbuf.new_from_file(GLib.build_filenamev([this.path,f.file]));
+                    const pix=GdkPixbuf.Pixbuf.new_from_file(GLib.build_filenamev([this.path,f.file]));
                     if (pix.get_width()!==240 || pix.get_height()!==176 || !pix.get_has_alpha())
                         throw new Error('Invalid frame');
                     const image=new Clutter.Image();
@@ -101,19 +117,6 @@ export default class Boncuk extends Extension {
             menu.addAction('Demo',()=>{this._engine.setMode('Demo');this._refresh();});
             const poses=new PopupMenu.PopupSubMenuMenuItem('Animation');
             menu.addMenuItem(poses);
-            const characters=new PopupMenu.PopupSubMenuMenuItem('Character (next enable)');
-            menu.addMenuItem(characters);
-            characters.menu.addAction('Default Cat: Boncuk',()=>this._chooseCat('boncuk'));
-            // GNOME Shell 46: use one collapsible level; a section is not a submenu.
-            characters.menu.addAction('Import cat ZIP...',()=>this._importCat());
-            const customList=new PopupMenu.PopupMenuSection();
-            characters.menu.addMenuItem(customList);
-            this._rebuildCats=()=>{
-                customList.removeAll();
-                try{for(const id of this._pets.list())customList.addAction((id===this._activeCat?'✓ ':'')+id.slice(0,16),()=>this._chooseCat(id));}
-                catch(e){Main.notify('Boncuk',e.message);}
-            };
-            this._rebuildCats();
             for (const state of Object.keys(data.states))
                 poses.menu.addAction(state,()=>{this._engine.select(state);this._refresh();});
             const sizes=new PopupMenu.PopupSubMenuMenuItem('Size');
@@ -150,7 +153,7 @@ export default class Boncuk extends Extension {
             const hide=new PopupMenu.PopupSwitchMenuItem('Hide',this._hidden);
             hide.connect('toggled',(_,v)=>{this._hidden=v;this._save();this._refresh();});
             menu.addMenuItem(hide);
-            try{this._ambient=new AmbientSaver(this._actor,()=>this._prefs,()=>this._actor?.visible&&!this._paused&&!this._pointer&&!this._catDialog&&
+            try{this._ambient=new AmbientSaver(this._actor,()=>this._prefs,()=>this._actor?.visible&&!this._paused&&!this._pointer&&
                 !Main.overview.visible&&!Main.sessionMode.isLocked&&!Main.sessionMode.isGreeter&&
                 !Main.layoutManager.monitors.some(m=>global.display.get_monitor_in_fullscreen(m.index)));}
             catch(e){this._ambient=null;console.warn("Boncuk ambient unavailable: "+e.message);}
@@ -205,6 +208,7 @@ export default class Boncuk extends Extension {
                 this._save();this._refresh();
             });
             menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+            menu.addAction('About Boncuk',()=>this._about());
             menu.addAction('Quit Boncuk',()=>this._quit());
             this._refresh();
         } catch(e) { this.disable(); throw e; }
@@ -236,26 +240,15 @@ export default class Boncuk extends Extension {
         const delta=x-p.origin;
         if(p.dragged||Math.abs(delta)>=4){p.dragged=true;this._x=p.start+delta;this._place();}
     }
-    _chooseCat(id){
-        try{this._pets.select(id);Main.notify('Boncuk','Selection saved. Disable and enable Boncuk to apply it.');}
-        catch(e){Main.notify('Boncuk',e.message);}
-    }
-    _importCat(){
-        if(this._catDialog)return;
-        const dialog=new ModalDialog.ModalDialog();
-        this._catDialog=dialog;
-        dialog.contentLayout.add_child(new St.Label({text:'Enter the absolute path to a prepared cat ZIP.'}));
-        const entry=new St.Entry({hint_text:'/home/user/MyCat.zip',can_focus:true});
-        dialog.contentLayout.add_child(entry);
-        dialog.setButtons([{label:'Cancel',action:()=>dialog.close(),key:Clutter.KEY_Escape},
-            {label:'Import',default:true,action:()=>{
-                const path=entry.get_text().trim();dialog.close();
-                try{if(!GLib.path_is_absolute(path))throw Error('Use an absolute path');
-                    this._pets.import(path);this._rebuildCats?.();Main.notify('Boncuk','Cat imported. Select it in Character for next enable.');
-                }catch(e){Main.notify('Boncuk',e.message);}
-            }}]);
-        dialog.connect('closed',()=>{if(this._catDialog===dialog)this._catDialog=null;dialog.destroy();});
-        dialog.open();entry.grab_key_focus();
+    _about(){
+        if(this._aboutDialog)return;
+        const dialog=new ModalDialog.ModalDialog();this._aboutDialog=dialog;
+        const file=Gio.File.new_for_path(GLib.build_filenamev([this.path,'boncuk-photo.jpg']));
+        dialog.contentLayout.add_child(new St.Icon({gicon:new Gio.FileIcon({file}),icon_size:220}));
+        dialog.contentLayout.add_child(new St.Label({text:'Boncuk\nA little purr in every pixel.\nBorn January 3, 2024.'}));
+        dialog.setButtons([{label:'Close',action:()=>dialog.close(),key:Clutter.KEY_Escape}]);
+        dialog.connect('closed',()=>{if(this._aboutDialog===dialog)this._aboutDialog=null;dialog.destroy();});
+        dialog.open();
     }
     _save() {
         try{
@@ -341,10 +334,9 @@ export default class Boncuk extends Extension {
         });
     }
     disable() {
+        if(this._aboutDialog){this._aboutDialog.destroy();this._aboutDialog=null;}
         this._ambient?.destroy();this._ambient=null;
         this._stop();this._pointer=null;this._interactive=false;this._diagStart=null;
-        if(this._catDialog){this._catDialog.destroy();this._catDialog=null;}
-        this._rebuildCats=null;this._pets=null;
         for(const [obj,id] of this._signals??[])obj.disconnect(id);
         this._signals=[];
         if(this._actor){Main.layoutManager.removeChrome(this._actor);this._actor.destroy();this._actor=null;}
@@ -353,3 +345,4 @@ export default class Boncuk extends Extension {
         this._blendImage=null;this._blendBuffer=null;this._transition=null;this._visibleFrame=null;this._config=null;this._lastState=null;
     }
 }
+

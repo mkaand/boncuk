@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Generate trusted portable contract for native custom loader
+      - name: Generate trusted portable runtime contract
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -61,12 +61,11 @@ jobs:
           $startup = (Resolve-Path 'preview/windows/Startup.cs').Path
           $motion = (Resolve-Path 'preview/windows/PoseMotion.cs').Path
           $diag = (Resolve-Path 'preview/windows/RuntimeDiagnostics.cs').Path
-          $custom = (Resolve-Path 'preview/windows/CustomPet.cs').Path
           $saver = (Resolve-Path 'preview/windows/ScreenSaver.cs').Path
           $versionSource = Join-Path $env:RUNNER_TEMP 'BoncukVersion.cs'
           $bootstrap = Join-Path $env:RUNNER_TEMP 'BoncukIconBuilder.exe'
           $icon = Join-Path $env:RUNNER_TEMP 'Boncuk.ico'
-          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$bootstrap") @refs $source $pref $startup $motion $diag $custom $saver $versionSource
+          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$bootstrap") @refs $source $pref $startup $motion $diag $saver $versionSource
           if ($LASTEXITCODE -ne 0) { throw 'Icon builder compilation failed' }
           $p = Start-Process -FilePath $bootstrap -ArgumentList @('--export-icon', ('"' + $icon + '"')) -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path $icon)) { throw 'Paw icon export failed' }
@@ -86,9 +85,10 @@ jobs:
             $resources += "/resource:$contractFile,Boncuk.Contract.$name"
           }
           $resources += "/resource:$((Resolve-Path LICENSE).Path),Boncuk.License"
+          $resources += "/resource:$((Resolve-Path 'docs/images/boncuk-photo.jpg').Path),Boncuk.Photo"
           $resources += "/resource:$((Resolve-Path 'preview/windows/walk-contour-mask.txt').Path),Boncuk.WalkContourMask"
           $resources += "/resource:$((Resolve-Path 'preview/windows/asset-manifest.json').Path),Boncuk.AssetManifest"
-          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") ("/win32icon:$icon") @refs @resources $source $pref $startup $motion $diag $custom $saver $versionSource
+          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") ("/win32icon:$icon") @refs @resources $source $pref $startup $motion $diag $saver $versionSource
           if ($LASTEXITCODE -ne 0) { throw 'C# compilation failed' }
           $expected = (Get-Content VERSION -Raw).Trim()
           $product = (Get-Item (Join-Path $out 'Boncuk.exe')).VersionInfo.ProductVersion
@@ -164,20 +164,6 @@ jobs:
           Copy-Item (Join-Path $src 'asset-manifest.json') (Join-Path $PWD 'dist/asset-manifest.json')
           Copy-Item VERSION,LICENSE (Join-Path $PWD 'dist')
           Copy-Item (Join-Path $src 'README.md') (Join-Path $PWD 'dist/README.md')
-      - name: Validate native custom character ZIP fixtures
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $fixtures = Join-Path $env:RUNNER_TEMP 'native-pet-fixtures'
-          python tools/prepare_native_pet_smoke.py (Join-Path $env:RUNNER_TEMP 'native-contract') $fixtures
-          if ($LASTEXITCODE -ne 0) { throw 'Custom fixture generation failed' }
-          $exe = Join-Path $PWD 'dist/Boncuk.exe'
-          foreach ($name in @('valid','traversal','tampered','missing')) {
-            $path = Join-Path $fixtures "$name.zip"
-            $p = Start-Process -FilePath $exe -ArgumentList @('--validate-pet', ('"' + $path + '"')) -Wait -PassThru
-            $expected = if ($name -eq 'valid') { 0 } else { 1 }
-            if ($p.ExitCode -ne $expected) { throw "Native pet validation failed: $name ($($p.ExitCode))" }
-          }
       - name: Measure local diagnostic workload
         shell: powershell
         run: |
@@ -273,17 +259,13 @@ jobs:
           $env:QT_QPA_PLATFORM = 'offscreen'
           python tools/boncuk_qt_host.py $runtime --smoke
           if ($LASTEXITCODE -ne 0) { throw 'Qt offscreen smoke failed' }
-          $files = @('boncuk_qt_host.py','boncuk_session.py','boncuk_geometry.py','boncuk_engine.py','boncuk_renderer.py','boncuk_extended_runtime.py','boncuk_pet_package.py','boncuk_pet_store.py','validate_runtime.py','requirements-qt-host.txt','requirements.txt')
+          $files = @('boncuk_qt_host.py','boncuk_session.py','boncuk_geometry.py','boncuk_engine.py','boncuk_renderer.py','boncuk_extended_runtime.py','boncuk_legacy_cleanup.py','requirements-qt-host.txt','requirements.txt')
           foreach ($file in $files) { Copy-Item (Join-Path 'tools' $file) $dist }
           Copy-Item LICENSE,LICENSE-ASSETS.md,VERSION $dist
+          Copy-Item docs/images/boncuk-photo.jpg $dist
           Copy-Item docs/WINDOWS_SHARED_HOST.md (Join-Path $dist 'README.md')
           python (Join-Path $dist 'boncuk_qt_host.py') $runtime --smoke
           if ($LASTEXITCODE -ne 0) { throw 'Packaged host smoke failed' }
-          $library = Join-Path $env:RUNNER_TEMP 'boncuk-win-test-library'
-          $identity = python tools/prepare_custom_pet_smoke.py $runtime $library
-          if ($LASTEXITCODE -ne 0) { throw 'Custom fixture failed' }
-          python (Join-Path $dist 'boncuk_qt_host.py') $runtime --smoke --pet-library $library --expect-character $identity
-          if ($LASTEXITCODE -ne 0) { throw 'Selected character smoke failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: Boncuk-Windows-Shared-Host-experimental
@@ -351,14 +333,13 @@ jobs:
           dist="$RUNNER_TEMP/boncuk-linux-x11"
           mkdir -p "$dist"
           python tools/export_boncuk_runtime.py "$dist/runtime" --extended
-          cp tools/boncuk_qt_host.py tools/boncuk_x11_ambient.py tools/boncuk_x11_preferences.py tools/boncuk_x11_startup.py tools/boncuk_x11_diagnostics.py tools/boncuk_x11_fullscreen.py tools/boncuk_session.py tools/boncuk_geometry.py tools/boncuk_engine.py tools/boncuk_renderer.py tools/boncuk_extended_runtime.py tools/boncuk_pet_package.py tools/boncuk_pet_store.py tools/validate_runtime.py tools/requirements-qt-host.txt tools/requirements.txt "$dist/"
-          cp LICENSE LICENSE-ASSETS.md VERSION "$dist/"
+          python tools/test_boncuk_legacy_cleanup.py
+          cp tools/boncuk_qt_host.py tools/boncuk_x11_ambient.py tools/boncuk_x11_preferences.py tools/boncuk_x11_startup.py tools/boncuk_x11_diagnostics.py tools/boncuk_x11_fullscreen.py tools/boncuk_session.py tools/boncuk_geometry.py tools/boncuk_engine.py tools/boncuk_renderer.py tools/boncuk_extended_runtime.py tools/boncuk_legacy_cleanup.py tools/requirements-qt-host.txt tools/requirements.txt "$dist/"
+          cp LICENSE LICENSE-ASSETS.md VERSION docs/images/boncuk-photo.jpg "$dist/"
           cp docs/LINUX_X11_PREVIEW.md "$dist/README.md"
           cp tools/launch_boncuk_linux.sh "$dist/"
-          library="$RUNNER_TEMP/boncuk-x11-test-library"
-          identity="$(python tools/prepare_custom_pet_smoke.py "$dist/runtime" "$library")"
           cd "$dist"
-          xvfb-run -a env QT_QPA_PLATFORM=xcb XDG_SESSION_TYPE=x11 python boncuk_qt_host.py runtime --smoke --require-x11 --pet-library "$library" --expect-character "$identity" --preferences "$RUNNER_TEMP/boncuk-x11-test-preferences.json"
+          xvfb-run -a env QT_QPA_PLATFORM=xcb XDG_SESSION_TYPE=x11 python boncuk_qt_host.py runtime --smoke --require-x11 --preferences "$RUNNER_TEMP/boncuk-x11-test-preferences.json"
           xvfb-run -a env QT_DEBUG_PLUGINS=1 QT_QPA_PLATFORM=xcb XDG_SESSION_TYPE=x11 python boncuk_qt_host.py runtime --smoke --require-x11
           if env XDG_SESSION_TYPE=wayland python boncuk_qt_host.py runtime > wayland-rejection.txt 2>&1; then
             echo 'Unexpected Wayland acceptance'; exit 1
@@ -390,8 +371,6 @@ jobs:
           python tools/export_boncuk_gnome.py "$RUNNER_TEMP/gnome-runtime" "$dir"
           sudo apt-get update
           sudo apt-get install -y gjs gir1.2-gdkpixbuf-2.0
-          python tools/prepare_native_pet_smoke.py "$RUNNER_TEMP/gnome-runtime" "$RUNNER_TEMP/gnome-pet-fixtures"
-          gjs -m tools/test_native_pet_gnome.js "$dir" "$RUNNER_TEMP/gnome-pet-fixtures"
           node --experimental-default-type=module --check "$dir/extension.js"
           node --experimental-default-type=module --check "$dir/ambient.js"
           node --experimental-default-type=module --check "$dir/ambientGeometry.js"
@@ -428,12 +407,6 @@ jobs:
           python tools/export_boncuk_runtime.py "$RUNNER_TEMP/macos-runtime" --extended
           python tools/export_boncuk_gnome.py "$RUNNER_TEMP/macos-runtime" "$RUNNER_TEMP/macos-frames"
           bash preview/macos/build.sh "$RUNNER_TEMP/macos-frames" "$RUNNER_TEMP/macos-package"
-          python tools/prepare_native_pet_smoke.py "$RUNNER_TEMP/macos-runtime" "$RUNNER_TEMP/macos-pet-fixtures"
-          exe="$RUNNER_TEMP/macos-package/Boncuk.app/Contents/MacOS/Boncuk"
-          "$exe" --validate-pet "$RUNNER_TEMP/macos-pet-fixtures/valid.zip"
-          for kind in traversal tampered missing; do
-            if "$exe" --validate-pet "$RUNNER_TEMP/macos-pet-fixtures/$kind.zip"; then echo "Invalid package accepted: $kind"; exit 1; fi
-          done
           printf 'sourceCommit=%s\nrunId=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/macos-package/build-info.txt"
       - uses: actions/upload-artifact@v4
         with:
@@ -530,3 +503,4 @@ jobs:
           gh release create "$tag" --verify-tag --draft --title "Boncuk $tag" --notes-file docs/RELEASE_0.8.3.md release-assets/*
           test "$(gh release view "$tag" --json assets --jq '.assets | length')" = 10
           gh release edit "$tag" --draft=false --prerelease=false --latest
+

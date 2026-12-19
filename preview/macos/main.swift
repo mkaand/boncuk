@@ -1,7 +1,6 @@
 import AppKit
 import Foundation
 import ImageIO
-import UniformTypeIdentifiers
 import ServiceManagement
 
 final class SpriteView: NSView {
@@ -75,9 +74,6 @@ struct Transition {
 final class Host: NSObject, NSApplicationDelegate {
     let engine: Engine
     let images: [String:CGImage]
-    let library: PetLibrary
-    let activeCat: String
-    var customMenu: NSMenu?
     let view = SpriteView()
     var panel: NSPanel?
     var status: NSStatusItem?
@@ -109,8 +105,8 @@ final class Host: NSObject, NSApplicationDelegate {
     var displayID: UInt32?
     var lastState: String?
     var transition: Transition?
-    init(_ engine: Engine, images: [String:CGImage], library:PetLibrary, activeCat:String) {
-        self.engine = engine; self.images = images; self.library=library;self.activeCat=activeCat
+    init(_ engine: Engine, images: [String:CGImage]) {
+        self.engine = engine; self.images = images
         if let data = UserDefaults.standard.data(forKey:"BoncukPreferences"), data.count <= 4096,
            let saved = try? JSONDecoder().decode(Preferences.self,from:data) {
             let p = saved.validated()
@@ -145,9 +141,6 @@ final class Host: NSObject, NSApplicationDelegate {
         add("Demo", to:menu) { [weak self] in self?.engine.setMode("Demo") }
         let animation = submenu("Animation",menu)
         for state in engine.data.behavior.demo_order { add(state,to:animation) { [weak self] in self?.engine.select(state) } }
-        let characters=submenu("Character (next launch)",menu)
-        add("Default Cat: Boncuk",to:characters){[weak self] in self?.chooseCat("boncuk")}
-        customMenu=submenu("Custom",characters);rebuildCats()
         let sizes = submenu("Size",menu)
         for n in [75,100,125,150] { add("\(n)%",to:sizes) { [weak self] in self?.size = CGFloat(n) } }
         let levels = submenu("Activity",menu)
@@ -197,6 +190,7 @@ final class Host: NSObject, NSApplicationDelegate {
         let version = Bundle.main.object(forInfoDictionaryKey:"BoncukVersion") as? String ?? "Preview"
         let versionItem = NSMenuItem(title:"Boncuk "+version,action:nil,keyEquivalent:"")
         versionItem.isEnabled = false; menu.addItem(versionItem)
+        add("About Boncuk",to:menu) { [weak self] in self?.showAbout() }
         let startup=NSMenuItem(title:"Start at login",action:#selector(toggleLogin(_:)),keyEquivalent:"")
         startup.target=self;startup.state=SMAppService.mainApp.status == .enabled ? .on:.off;menu.addItem(startup)
         let diagnostic=NSMenuItem(title:"Start diagnostics",action:#selector(measure(_:)),keyEquivalent:"")
@@ -295,27 +289,14 @@ final class Host: NSObject, NSApplicationDelegate {
     func catMessage(_ text:String){
         let alert=NSAlert();alert.messageText="Boncuk";alert.informativeText=text;alert.runModal()
     }
-    func chooseCat(_ id:String){
-        do{try library.select(id);catMessage("Selection saved. Quit and reopen Boncuk to apply it.")}
-        catch{catMessage("Character selection failed: "+error.localizedDescription)}
-    }
-    @objc func importCat(_ sender:NSMenuItem){
-        let panel=NSOpenPanel();panel.canChooseDirectories=false;panel.allowsMultipleSelection=false
-        panel.allowedContentTypes=[.zip]
-        if panel.runModal() == .OK,let url=panel.url{
-            do{_=try library.importFile(url);rebuildCats();catMessage("Cat imported. Select it in Custom for next launch.")}
-            catch{catMessage("Invalid cat package: "+error.localizedDescription)}
+    func showAbout(){
+        let alert=NSAlert();alert.messageText="Boncuk"
+        alert.informativeText="A little purr in every pixel.\nInspired by Boncuk, born January 3, 2024."
+        if let url=Bundle.main.url(forResource:"boncuk-photo",withExtension:"jpg"),let image=NSImage(contentsOf:url){
+            let view=NSImageView(frame:NSRect(x:0,y:0,width:200,height:230))
+            view.image=image;view.imageScaling = .scaleProportionallyUpOrDown;alert.accessoryView=view
         }
-    }
-    @objc func selectCat(_ sender:NSMenuItem){if let id=sender.representedObject as? String{chooseCat(id)}}
-    func rebuildCats(){
-        guard let menu=customMenu else{return};menu.removeAllItems()
-        let addItem=NSMenuItem(title:"Import cat ZIP...",action:#selector(importCat(_:)),keyEquivalent:"")
-        addItem.target=self;menu.addItem(addItem)
-        for id in (try? library.list()) ?? []{
-            let item=NSMenuItem(title:String(id.prefix(16)),action:#selector(selectCat(_:)),keyEquivalent:"")
-            item.target=self;item.representedObject=id;item.state=id==activeCat ? .on:.off;menu.addItem(item)
-        }
+        alert.runModal()
     }
     func add(_ title: String,to menu: NSMenu,action: @escaping () -> Void) {
         let item = NSMenuItem(title:title,action:#selector(invoke(_:)),keyEquivalent:"")
@@ -434,6 +415,25 @@ final class Host: NSObject, NSApplicationDelegate {
     }
 }
 
+func removeLegacyCats() throws {
+    let fm=FileManager.default
+    let parent=fm.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("Boncuk")
+    let root=parent.appendingPathComponent("characters")
+    if !fm.fileExists(atPath:root.path){return}
+    for folder in [parent,root] {
+        let v=try folder.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey])
+        guard v.isDirectory==true && v.isSymbolicLink != true else {throw CocoaError(.fileReadInvalidFileName)}
+    }
+    for file in try fm.contentsOfDirectory(at:root,includingPropertiesForKeys:[.isRegularFileKey,.isSymbolicLinkKey]) {
+        let name=file.lastPathComponent
+        let id=String(name.prefix(64))
+        let validZip=name.count==68 && name.hasSuffix(".zip") && id.utf8.allSatisfy{(48...57).contains($0)||(97...102).contains($0)}
+        let v=try file.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey])
+        if (validZip || name=="selected.txt") && v.isRegularFile==true && v.isSymbolicLink != true {try fm.removeItem(at:file)}
+    }
+    if try fm.contentsOfDirectory(atPath:root.path).isEmpty {try fm.removeItem(at:root)}
+}
+
 func verify(_ condition: @autoclosure () -> Bool) throws {
     if !condition() { throw CocoaError(.fileReadCorruptFile) }
 }
@@ -441,18 +441,7 @@ do {
     guard let root = Bundle.main.resourceURL?.appendingPathComponent("runtime") else { throw CocoaError(.fileReadNoSuchFile) }
     let manifest = try Manifest.load(root)
     let images = try loadImages(manifest,root:root)
-    let library=PetLibrary(root)
-    if CommandLine.arguments.count==3 && CommandLine.arguments[1]=="--validate-pet" {
-        let url=URL(fileURLWithPath:CommandLine.arguments[2])
-        let scratch=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer{try? FileManager.default.removeItem(at:scratch)}
-        let test=PetLibrary(root,root:scratch)
-        let id=try test.importFile(url)
-        try verify(test.current()==nil)
-        try test.select(id);try verify(test.current()?.images.count==110)
-        try test.select("boncuk");try verify(test.current()==nil)
-        print("PASS: custom package decode, import, selection and fallback")
-    } else if CommandLine.arguments.contains("--self-test") {
+    if CommandLine.arguments.contains("--self-test") {
         try verify(images.count == 110)
         try verify(Engine.autonomousSelfTest(manifest))
         let e = Engine(manifest,rng:{0.5})
@@ -515,10 +504,10 @@ do {
         try verify(mid.width == 240 && mid.height == 176)
         print("PASS: native macOS image decode, frame timing, walk stride, eight-state demo, preferences and transition endpoints; no interactive desktop")
     } else {
+        do {try removeLegacyCats()} catch {fputs("Old custom cat cleanup failed: \(error)\n",stderr)}
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        let custom=library.current()
-        let host = Host(Engine(manifest),images:custom?.images ?? images,library:library,activeCat:custom?.id ?? "boncuk")
+        let host = Host(Engine(manifest),images:images)
         app.delegate = host
         app.run()
     }
@@ -526,3 +515,4 @@ do {
     fputs("Boncuk failed: \(error)\n",stderr)
     exit(1)
 }
+
