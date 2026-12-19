@@ -1,12 +1,12 @@
 # Microsoft Store and Mac App Store preparation
 
-Status: research and technical assessment. No account, store package, subscription, payment system, or store listing has been created. This document does not authorize a release or change existing distribution or application behavior.
+Status: test packaging in progress. No developer account, production Store package, subscription, payment system, or Store listing has been created. This document does not authorize a release or change existing distribution or application behavior.
 
 Baseline: Boncuk v0.9.2, commit e8925311ab3fb0dd275be4f01c4461bd2a02f420.
 
 ## Windows
 
-- The current Windows WPF executable is built in `.github/workflows/boncuk-preview.yml`; it is not an MSIX package.
+- The existing Windows WPF executable is built in `.github/workflows/boncuk-preview.yml`. `tools/build_boncuk_msix.ps1` creates an unsigned MSIX using caller-supplied identity; CI uses test-only identity values. An actual Store identity, signed installation, startup, and Windows desktop tests are still needed.
 - The current optional startup implementation in `preview/windows/Startup.cs` writes to the current user's Run registry key. Test a packaged build and preserve the user's startup choice; assess the supported packaged startup task mechanism before selecting an implementation.
 - Reserve the name and obtain package identity and publisher values from Partner Center. Do not invent a publisher identity.
 - Build an MSIX and verify installation, update, removal, startup, settings, system tray, animations, fullscreen behavior, and Screen Saver Mode on Windows. Also test migration and coexistence with the existing portable build.
@@ -21,7 +21,7 @@ Sources:
 ## macOS
 
 - `preview/macos/build.sh` creates a universal app, generates bundle identifier `com.mkaand.boncuk`, and uses ad-hoc signing. It is not a Mac App Store build.
-- Investigate App Sandbox entitlements and a reproducible Apple Distribution signing and upload workflow. Register the bundle ID only after the account holder has access and availability is confirmed.
+- `tools/build_boncuk_macos_sandbox.sh` creates an isolated, ad-hoc signed test copy using `preview/macos/store-sandbox.entitlements`. It is not an Apple Distribution signed package. Investigate a reproducible Apple Distribution signing and upload workflow; register the bundle ID only after the account holder has access and availability is confirmed.
 - Verify the menu bar, overlay, optional login, screen saver, fullscreen detection, settings, legacy cleanup, About link, install, update and removal on an actual Mac with the Store sandbox enabled. Investigate any sandbox-induced limitations before proposing behavior changes.
 - Assess migration of existing preferences and legacy cleanup: the sandbox changes the app's accessible filesystem. Do not assume automatic access to pre-sandbox user files.
 - Prepare an accessible privacy policy link both in the app and App Store Connect, accurate privacy disclosures, support contact, English metadata, screenshots, age rating and review instructions.
@@ -43,7 +43,7 @@ The owner asked about a seven-day free trial followed by approximately USD 5 per
 - Apple requires the Paid Apps Agreement, banking and tax information for in-app purchases. Microsoft account type must match the owner's circumstances; an individual account is for distribution unrelated to a business, trade or profession. A paid offer alone does not settle the classification.
 - Both stores require their respective purchase and entitlement integration. Microsoft documents cached licenses when offline; test first acquisition, expiry, renewal, cancellation and offline behavior before promising offline operation. Apple StoreKit offline behavior remains to be verified.
 - Do not alter the existing free GitHub releases or existing user access without a separate product decision. Decide whether store-only paid distribution is appropriate, and verify that its distribution and artwork rights are sufficient.
-- English-language targeting does not by itself define geographic availability. The countries to include or exclude remain to be decided.
+- English-language listing is the target. Turkey may be included in distribution; the full market selection remains to be decided.
 - Existing Boncuk art and photos require an explicit rights inventory and clearance for paid distribution. Keep third-party Yoko artwork separate.
 
 Sources:
