@@ -100,6 +100,9 @@ namespace Boncuk {
                 if (args.Length == 2 && args[0] == "--benchmark") return Benchmark.Run(Path.GetFullPath(args[1]));
                 if (args.Length == 1 && args[0] == "--self-test-about") return AboutView.SelfTest() ? 0 : 1;
                 bool diagnostic = args.Contains("--validate") || args.Contains("--self-test");
+#if STORE_BUILD
+                if (args.Contains("--self-test") && !LicenseGate.SelfTest()) return 1;
+#endif
                 string fixtureRoot = null;
                 if (args.Length == 3 && diagnostic && args[1] == "--fixture-dir") fixtureRoot = Path.GetFullPath(args[2]);
                 else if (args.Length != 0 && !(args.Length == 1 && diagnostic)) return 1;
@@ -718,7 +721,8 @@ namespace Boncuk {
 #if STORE_BUILD
         private DispatcherTimer licenseTimer;
         private StoreLicense storeLicense;
-        private bool licenseBlocked, licenseCheckRunning, purchaseDialogOpen, licensePromptShown;
+        private readonly LicenseGate licenseGate = new LicenseGate();
+        private bool licenseCheckRunning, purchaseDialogOpen, licensePromptShown;
 #endif
         private readonly AmbientSaver saver;
         private long animationTicks, spriteUpdates;
@@ -860,7 +864,6 @@ namespace Boncuk {
             Closed += delegate {
 #if STORE_BUILD
                 if (licenseTimer != null) licenseTimer.Stop();
-                if (storeLicense != null) storeLicense.Dispose();
 #endif
                 StopMeasurement(); timer.Stop(); areaTimer.Stop(); fullscreenTimer.Stop(); tray.Visible = false; tray.Dispose(); menu.Dispose(); pawIcon.Dispose(); };
         }
@@ -925,10 +928,9 @@ namespace Boncuk {
             try {
                 if (storeLicense == null) {
                     storeLicense = new StoreLicense(this);
-                    storeLicense.Changed += delegate { Dispatcher.BeginInvoke(new Action(CheckStoreLicense)); };
                 }
                 bool active = await storeLicense.IsActive();
-                licenseBlocked = !active;
+                licenseGate.Apply(active);
                 RestartAnimation();
                 if (active) licensePromptShown = false;
                 else if (!licensePromptShown) {
@@ -944,7 +946,7 @@ namespace Boncuk {
             if (purchaseDialogOpen || storeLicense == null) return;
             purchaseDialogOpen = true;
             try {
-                if (MessageBox.Show(licenseBlocked ?
+                if (MessageBox.Show(licenseGate.Blocked ?
                     "Your Boncuk license is no longer active. Purchase Boncuk to continue?" :
                     "Open the Microsoft Store purchase window for Boncuk?",
                     "Boncuk", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes) {
@@ -1151,7 +1153,7 @@ namespace Boncuk {
         }
         private bool AnimationSuspended { get { return paused || hidden || autoHidden || pointerDown || settingsOpen
 #if STORE_BUILD
-            || licenseBlocked
+            || licenseGate.Blocked
 #endif
             ; } }
         private void RestartAnimation() {

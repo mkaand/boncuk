@@ -103,8 +103,10 @@ jobs:
             '/reference:' + (Join-Path ${env:ProgramFiles(x86)} 'Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\Facades\System.Runtime.dll')
           )
           $storeSource = (Resolve-Path 'preview/windows/StoreIntegration.cs').Path
-          & $csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /warnaserror+ /define:STORE_BUILD ("/out:$storeOut\Boncuk.exe") ("/win32icon:$icon") @refs @storeRefs @resources $source $pref $startup $motion $diag $saver $versionSource $storeSource
+          & $csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /warnaserror+ /nowarn:1701 /define:STORE_BUILD ("/out:$storeOut\Boncuk.exe") ("/win32icon:$icon") @refs @storeRefs @resources $source $pref $startup $motion $diag $saver $versionSource $storeSource
           if ($LASTEXITCODE -ne 0) { throw 'Store C# compilation failed' }
+          $storeTest = Start-Process -FilePath (Join-Path $storeOut 'Boncuk.exe') -ArgumentList '--self-test' -Wait -PassThru
+          if ($storeTest.ExitCode -ne 0) { throw 'Store executable self-test failed' }
           $expected = (Get-Content VERSION -Raw).Trim()
           $product = (Get-Item (Join-Path $out 'Boncuk.exe')).VersionInfo.ProductVersion
           if ($product -ne $expected) { throw "EXE version mismatch: $product" }

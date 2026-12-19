@@ -7,6 +7,27 @@ using Windows.ApplicationModel;
 using Windows.Services.Store;
 
 namespace Boncuk {
+    internal sealed class LicenseGate {
+        internal bool Blocked { get; private set; }
+        internal void Apply(bool? active) {
+            if (active.HasValue) Blocked = !active.Value;
+        }
+
+        internal static bool SelfTest() {
+            var gate = new LicenseGate();
+            gate.Apply(null);
+            if (gate.Blocked) return false;
+            gate.Apply(true);
+            gate.Apply(null);
+            if (gate.Blocked) return false;
+            gate.Apply(false);
+            gate.Apply(null);
+            if (!gate.Blocked) return false;
+            gate.Apply(true);
+            return !gate.Blocked;
+        }
+    }
+
     internal static class PackagedStartup {
         private const string TaskId = "BoncukStartup";
 
@@ -28,19 +49,12 @@ namespace Boncuk {
         void Initialize(IntPtr hwnd);
     }
 
-    internal sealed class StoreLicense : IDisposable {
+    internal sealed class StoreLicense {
         private readonly StoreContext context;
-        internal event Action Changed;
 
         internal StoreLicense(PetWindow owner) {
             context = StoreContext.GetDefault();
             ((IInitializeWithWindow)(object)context).Initialize(new WindowInteropHelper(owner).Handle);
-            context.OfflineLicensesChanged += OnChanged;
-        }
-
-        private void OnChanged(StoreContext sender, object args) {
-            Action handler = Changed;
-            if (handler != null) handler();
         }
 
         internal async Task<bool> IsActive() {
@@ -57,7 +71,6 @@ namespace Boncuk {
             if (result.ExtendedError != null) throw result.ExtendedError;
         }
 
-        public void Dispose() { context.OfflineLicensesChanged -= OnChanged; }
     }
 }
 #endif

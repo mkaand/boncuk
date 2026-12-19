@@ -16,7 +16,7 @@ Boncuk may check foreground window geometry when the optional fullscreen hiding 
 
 Boncuk's normal desktop animation works offline. The application does not include a developer-operated account or analytics service. Choosing the GitHub link opens your browser; GitHub and your browser then handle the request under their own terms and privacy practices.
 
-If you obtain Boncuk through a store, the store provider may process information associated with downloads, licensing, payments and support. The availability and behavior of store-specific features depend on the version and are described in the relevant store listing.
+The Microsoft Store edition queries the Store for its license and can open a Microsoft purchase window at your request. Microsoft may process information associated with downloads, licensing, payments and support under its own privacy practices. The standalone edition does not perform these Store license checks.
 
 ## Retention and control
 

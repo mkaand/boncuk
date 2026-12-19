@@ -7,7 +7,7 @@ Baseline: Boncuk v0.9.2, commit e8925311ab3fb0dd275be4f01c4461bd2a02f420.
 ## Windows
 
 - The existing Windows WPF executable is built in `.github/workflows/boncuk-preview.yml`. `tools/build_boncuk_msix.ps1` creates an unsigned MSIX using caller-supplied identity; CI also builds a candidate with the reserved Store identity. Signed installation, startup, and Windows desktop tests are still needed.
-- The current optional startup implementation in `preview/windows/Startup.cs` writes to the current user's Run registry key. Test a packaged build and preserve the user's startup choice; assess the supported packaged startup task mechanism before selecting an implementation.
+- The standalone build uses the current user's Run registry key for optional startup. The experimental Store build declares a disabled-by-default Windows startup task and requests enabling only through the tray action. Test it on an installed package, including user and policy restrictions.
 - The Boncuk name is reserved and package identity values are configured for the isolated CI candidate.
 - Build an MSIX and verify installation, update, removal, startup, settings, system tray, animations, fullscreen behavior, and Screen Saver Mode on Windows. Also test migration and coexistence with the existing portable build.
 - Prepare English product description, real screenshots, app logo, age rating, support contact and privacy disclosures. Do not claim certification until certification is complete.
@@ -36,13 +36,13 @@ Sources:
 
 ## Microsoft Store purchase and trial decision
 
-The owner selected a seven-day time-limited trial followed by a one-time EUR 5 purchase through the Microsoft Store app listing. This replaces the earlier annual subscription proposal. Do not create a subscription add-on or configure an automatically renewing payment.
+The owner selected a seven-day time-limited trial followed by a one-time purchase through the Microsoft Store app listing. The chosen base price is EUR 4.99 for the Lithuania market; actual prices may vary by market. This replaces the earlier annual subscription proposal. Do not create a subscription add-on or configure an automatically renewing payment.
 
-When a trial expires while Boncuk is running, the owner wants animation stopped and a purchase option displayed. Microsoft documents Store-managed purchase prompts when an expired trial is launched, but this behavior must be validated for Boncuk's packaged WPF app. License handling during runtime, offline behavior, startup, and physical device testing remain outstanding. No paid Store listing has been published.
+When a trial expires while Boncuk is running, the owner wants animation stopped and a purchase option displayed. The experimental Store build polls the Microsoft Store app license every minute, stops the animation when the Store reports an inactive license, and offers the app purchase. An unavailable license service does not itself mark the license inactive. Real Store license, offline behavior, startup, and physical device testing remain outstanding. No paid Store listing has been published.
 
 Store license APIs need a Store-issued license for realistic testing; distinguish a failure to obtain a license from an expired trial. The source should remain buildable. Once paid distribution is ready, the owner intends to remove prebuilt GitHub releases; do not remove them during preparation.
 
-- Configure the parent app at a one-time EUR 5 price tier (verify availability) and select a time-limited seven-day app trial. The exact market price may vary.
+- Configure the parent app at the chosen EUR 4.99 base price and select a time-limited seven-day app trial. The exact market price may vary.
 - Use `Windows.Services.Store` to assess the app license and updates when appropriate. Do not claim trial behavior is implemented until end-to-end tested on a Store-issued license.
 - Microsoft account type and payment and tax profile requirements must be satisfied.
 - English-language listing is the target. Turkey can be included; worldwide distribution is the current direction.
