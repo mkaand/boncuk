@@ -11,7 +11,7 @@ export class AmbientSaver {
     constructor(pet, getPrefs, allowed) {
         this.pet=pet;this.getPrefs=getPrefs;this.allowed=allowed;
         this.timer=0;this.eventId=0;this.backgrounds=[];this.cookie=0;this.generation=0;
-        this.previousIdle=null;this.blocked=false;
+        this.previousIdle=null;this.blocked=false;this.previewActive=false;this.previewTimer=0;this.areas=[];
         this.idleMonitor=global.backend.get_core_idle_monitor();
         this.lockSettings=new Gio.Settings({schema_id:'org.gnome.desktop.screensaver'});
         this.lockdown=new Gio.Settings({schema_id:'org.gnome.desktop.lockdown'});
@@ -22,13 +22,14 @@ export class AmbientSaver {
     // when the existing session has automatic locking enabled.
     get canKeepAwake(){return !this.lockSettings.get_boolean('lock-enabled');}
     configure(){
-        if(!this.getPrefs().saverEnabled){
+        if(!this.getPrefs().saverEnabled&&!this.previewActive){
             if(this.timer){GLib.Source.remove(this.timer);this.timer=0;}
             this.stop(false);return;
         }
         if(!this.allowed())this.stop(false);
         if(!this.timer)this.timer=GLib.timeout_add(GLib.PRIORITY_DEFAULT,250,()=>{
             try{this.poll();}catch(e){this.stop(false);this.blocked=true;Main.notify('Boncuk','Screen Saver Mode: '+e.message);}
+            if(!this.getPrefs().saverEnabled&&!this.previewActive){this.timer=0;return GLib.SOURCE_REMOVE;}
             return GLib.SOURCE_CONTINUE;
         });
     }
@@ -38,20 +39,46 @@ export class AmbientSaver {
         this.previousIdle=idle;
         if(activity)this.blocked=false;
         if(this.active){
-            if(!prefs.saverEnabled||!this.allowed())this.stop(false);
-            else if(activity||idle<prefs.saverDelayMinutes*60000)this.stop(true);
+            if(!this.allowed()||(!this.previewActive&&!prefs.saverEnabled))this.stop(false);
+            else if(activity||(!this.previewActive&&idle<prefs.saverDelayMinutes*60000))this.stop(true);
             else if(!this.canKeepAwake||!prefs.saverKeepAwake)this.releaseWake();
             return;
         }
-        if(!this.blocked&&this.allowed()&&idle>=prefs.saverDelayMinutes*60000){
+        if(prefs.saverEnabled&&!this.blocked&&this.allowed()&&idle>=prefs.saverDelayMinutes*60000){
             this.blocked=true;this.start(prefs);
         }
+    }
+    preview(){
+        if(this.previewTimer){GLib.Source.remove(this.previewTimer);this.previewTimer=0;}
+        this.stop(false);this.blocked=true;
+        // Let the menu close and settle before attaching the input handler.
+        this.previewTimer=GLib.timeout_add(GLib.PRIORITY_DEFAULT,1500,()=>{
+            this.previewTimer=0;
+            if(!this.allowed()){Main.notify('Boncuk','Preview unavailable while Boncuk is hidden, paused or the session is locked.');return GLib.SOURCE_REMOVE;}
+            try{
+                this.previousIdle=this.idleMonitor.get_idletime();
+                this.previewActive=true;this.start(this.getPrefs());this.configure();
+            }
+            catch(e){this.stop(false);Main.notify('Boncuk','Screen Saver preview: '+e.message);}
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+    currentAreas(){
+        return Main.layoutManager.monitors.map((m,index)=>workArea(m,Main.layoutManager.getWorkAreaForMonitor(index)));
+    }
+    workareasChanged(){
+        if(!this.active)return;
+        try{
+            const next=this.currentAreas();
+            if(next.length===this.areas.length&&next.every((a,i)=>['x','y','width','height'].every(k=>a[k]===this.areas[i][k])))return;
+        }catch(e){console.warn('Boncuk work area unavailable: '+e.message);}
+        this.reset();
     }
     start(prefs){
         const parent=this.pet.get_parent();
         if(!parent||!Main.layoutManager.monitors.length)throw Error('No display available');
-        for(const [index,m] of Main.layoutManager.monitors.entries()){
-            const a=workArea(m,Main.layoutManager.getWorkAreaForMonitor(index));
+        this.areas=this.currentAreas();
+        for(const a of this.areas){
             const actor=new St.Widget({x:a.x,y:a.y,width:a.width,height:a.height,reactive:true,
                 style:'background-color: rgba(0,0,0,0.13);'});
             // Shell 46 renamed sigma to radius. Compositor blur: no screenshot.
@@ -61,15 +88,16 @@ export class AmbientSaver {
             if(actor.get_parent()!==parent)throw Error('Unexpected Shell chrome parent');
             parent.set_child_below_sibling(actor,this.pet);
         }
-        // The first activity is consumed, not recorded or routed to another app.
+        // Key/button activity is consumed. Detect pointer movement through the
+        // core idle monitor; showing chrome may synthesize motion events.
         this.eventId=global.stage.connect('captured-event',(_,event)=>{
             const type=event.type();
-            if([Clutter.EventType.KEY_PRESS,Clutter.EventType.BUTTON_PRESS,Clutter.EventType.MOTION,Clutter.EventType.SCROLL,Clutter.EventType.TOUCH_BEGIN].includes(type)){
+            if([Clutter.EventType.KEY_PRESS,Clutter.EventType.BUTTON_PRESS,Clutter.EventType.SCROLL,Clutter.EventType.TOUCH_BEGIN].includes(type)){
                 this.stop(true);return Clutter.EVENT_STOP;
             }
             return Clutter.EVENT_PROPAGATE;
         });
-        if(prefs.saverKeepAwake){
+        if(prefs.saverKeepAwake&&!this.previewActive){
             if(this.canKeepAwake)this.acquireWake();
             else Main.notify('Boncuk','Display wake unavailable while GNOME automatic locking is enabled; system timeout preserved.');
         }
@@ -97,8 +125,9 @@ export class AmbientSaver {
     stop(userActivity){
         this.releaseWake();
         if(this.eventId){global.stage.disconnect(this.eventId);this.eventId=0;}
+        const lock=userActivity&&!this.previewActive&&this.getPrefs().saverLockOnExit;
+        this.previewActive=false;this.areas=[];
         if(!this.active)return;
-        const lock=userActivity&&this.getPrefs().saverLockOnExit;
         const actors=this.backgrounds;this.backgrounds=[];
         try {
             if(lock){
@@ -112,6 +141,7 @@ export class AmbientSaver {
     }
     reset(){this.stop(false);this.blocked=true;}
     destroy(){
+        if(this.previewTimer){GLib.Source.remove(this.previewTimer);this.previewTimer=0;}
         if(this.timer){GLib.Source.remove(this.timer);this.timer=0;}
         this.stop(false);
     }
