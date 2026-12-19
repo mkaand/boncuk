@@ -93,6 +93,25 @@ jobs:
           $expected = (Get-Content VERSION -Raw).Trim()
           $product = (Get-Item (Join-Path $out 'Boncuk.exe')).VersionInfo.ProductVersion
           if ($product -ne $expected) { throw "EXE version mismatch: $product" }
+      - name: Build and inspect unsigned MSIX test package
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = Join-Path $env:RUNNER_TEMP 'Boncuk-test.msix'
+          $version = (Get-Content VERSION -Raw).Trim() + '.0'
+          & ./tools/build_boncuk_msix.ps1 -Executable dist/Boncuk.exe -Icon (Join-Path $env:RUNNER_TEMP 'Boncuk.ico') -Output $package -IdentityName 'Boncuk.Store.Test' -Publisher 'CN=Boncuk Test' -PublisherDisplayName 'Boncuk Test' -Version $version
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [IO.Compression.ZipFile]::OpenRead($package)
+          try {
+            $entry = $archive.GetEntry('AppxManifest.xml')
+            if (-not $entry) { throw 'MSIX manifest missing' }
+            $reader = New-Object IO.StreamReader($entry.Open())
+            try { [xml]$xml = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            if ($xml.Package.Identity.Name -ne 'Boncuk.Store.Test' -or $xml.Package.Identity.Version -ne $version) { throw 'MSIX identity mismatch' }
+            foreach ($name in @('Boncuk.exe','Assets/Square44x44Logo.png','Assets/Square150x150Logo.png','Assets/StoreLogo.png')) {
+              if (-not $archive.GetEntry($name)) { throw "MSIX file missing: $name" }
+            }
+          } finally { $archive.Dispose() }
       - name: Verify Windows ambient preview menu contract
         shell: pwsh
         run: |
@@ -410,6 +429,9 @@ jobs:
           python tools/export_boncuk_gnome.py "$RUNNER_TEMP/macos-runtime" "$RUNNER_TEMP/macos-frames"
           bash preview/macos/build.sh "$RUNNER_TEMP/macos-frames" "$RUNNER_TEMP/macos-package"
           printf 'sourceCommit=%s\nrunId=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/macos-package/build-info.txt"
+      - name: Build and self-test isolated sandbox bundle
+        run: |
+          bash tools/build_boncuk_macos_sandbox.sh "$RUNNER_TEMP/macos-package/Boncuk.app" "$RUNNER_TEMP/macos-sandbox"
       - uses: actions/upload-artifact@v4
         with:
           name: Boncuk-macOS-universal-preview
