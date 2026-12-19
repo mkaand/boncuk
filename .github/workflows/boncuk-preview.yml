@@ -98,7 +98,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $package = Join-Path $env:RUNNER_TEMP 'Boncuk-test.msix'
-          $version = (Get-Content VERSION -Raw).Trim() + '.0'
+          $parts = (Get-Content VERSION -Raw).Trim().Split('.')
+          if ($parts.Count -ne 3 -or [int]$parts[0] -ge 65535) { throw 'Invalid Boncuk version for Store mapping' }
+          $version = '{0}.{1}.{2}.0' -f ([int]$parts[0] + 1), [int]$parts[1], [int]$parts[2]
           & ./tools/build_boncuk_msix.ps1 -Executable dist/Boncuk.exe -Icon (Join-Path $env:RUNNER_TEMP 'Boncuk.ico') -Output $package -IdentityName 'Boncuk.Store.Test' -Publisher 'CN=Boncuk Test' -PublisherDisplayName 'Boncuk Test' -Version $version
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $archive = [IO.Compression.ZipFile]::OpenRead($package)
@@ -118,7 +120,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $out = Join-Path $env:RUNNER_TEMP 'store-candidate'
           New-Item -ItemType Directory -Path $out | Out-Null
-          $version = (Get-Content VERSION -Raw).Trim() + '.0'
+          $parts = (Get-Content VERSION -Raw).Trim().Split('.')
+          if ($parts.Count -ne 3 -or [int]$parts[0] -ge 65535) { throw 'Invalid Boncuk version for Store mapping' }
+          $version = '{0}.{1}.{2}.0' -f ([int]$parts[0] + 1), [int]$parts[1], [int]$parts[2]
           & ./tools/build_boncuk_msix.ps1 -Executable dist/Boncuk.exe -Icon (Join-Path $env:RUNNER_TEMP 'Boncuk.ico') -Output (Join-Path $out 'Boncuk-Store-candidate.msix') -IdentityName 'KaanDoan.Boncuk' -Publisher 'CN=C3DE5DB2-4990-45BE-9E0C-674AD2BA9D19' -PublisherDisplayName 'Kaan Doğan' -Version $version
           $candidate = Join-Path $out 'Boncuk-Store-candidate.msix'
           Add-Type -AssemblyName System.IO.Compression.FileSystem
