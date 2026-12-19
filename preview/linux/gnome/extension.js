@@ -181,7 +181,7 @@ export default class Boncuk extends Extension {
                 saverLock.setSensitive(this._ambient.canLock);
             });
             this._signals.push([Main.layoutManager,Main.layoutManager.connect('monitors-changed',()=>{this._ambient?.reset();this._refresh();})]);
-            this._signals.push([global.display,global.display.connect('workareas-changed',()=>this._refresh())]);
+            this._signals.push([global.display,global.display.connect('workareas-changed',()=>{this._ambient?.reset();this._refresh();})]);
             this._signals.push([global.display,global.display.connect('in-fullscreen-changed',()=>this._refresh())]);
             this._signals.push([Main.overview,Main.overview.connect('showing',()=>this._refresh())]);
             this._signals.push([Main.overview,Main.overview.connect('hidden',()=>this._refresh())]);

@@ -9,6 +9,7 @@ import zipfile
 
 from build_custom_cat_template import example
 from boncuk_pet_package import validate_package
+from build_boncuk_gnome_deb import verify_deb
 
 
 def digest(path):
@@ -64,6 +65,8 @@ def assemble(artifacts, out, version, commit, run):
     with zipfile.ZipFile(gnome_zip) as archive:
         require(archive.read("VERSION").decode().strip() == version, "GNOME version mismatch")
     verify_zip(gnome_zip)
+    gnome_deb = gnome/"Boncuk-GNOME46.deb"
+    verify_deb(gnome_deb, gnome_zip, version)
     subprocess.run(["bash", str(gnome/"Boncuk-GNOME46.run"), "--check-only"], check=True)
     pack(win, out/(prefix+"-Windows-x64.zip"))
     portable=out/(prefix+"-Windows-x64.exe")
@@ -72,6 +75,7 @@ def assemble(artifacts, out, version, commit, run):
     pack(x11, out/(prefix+"-Linux-X11-source.zip"))
     shutil.copyfile(gnome_zip, out/(prefix+"-Linux-GNOME46.zip"))
     shutil.copyfile(gnome/"Boncuk-GNOME46.run", out/(prefix+"-Linux-GNOME46.run"))
+    shutil.copyfile(gnome_deb, out/(prefix+"-Linux-GNOME46.deb"))
     shutil.copyfile(mac_zip, out/(prefix+"-macOS-universal.zip"))
     template = out/"Boncuk-Custom-Cat-Template.zip"
     example(template)
@@ -93,7 +97,7 @@ def assemble(artifacts, out, version, commit, run):
     }, indent=2)+"\n")
     (out/"SHA256SUMS.txt").write_text("".join(
         f"{digest(p)}  {p.name}\n" for p in sorted(out.iterdir())))
-    require(len(list(out.iterdir())) == 9, "unexpected release asset inventory")
+    require(len(list(out.iterdir())) == 10, "unexpected release asset inventory")
 
 
 if __name__ == "__main__":

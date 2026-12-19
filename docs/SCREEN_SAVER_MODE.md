@@ -24,12 +24,19 @@ Do not mark a host complete until settings persistence/defaults, threshold cross
 Microsoft reference: https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-setthreadexecutionstate
 GNOME reference: https://gnome.pages.gitlab.gnome.org/gnome-session/re02.html
 
-## v0.8.0 development implementation (not yet released)
+## v0.8.0 development prerelease
 
 Windows uses session idle time, in-memory strongly downsampled captures across displays, ordinary WPF background windows, a temporary display-only execution-state assertion, and an optional native LockWorkStation request. Mixed DPI, monitor power timing, and the first input/focus transition need real Windows acceptance. GNOME uses native Shell 46 compositing blur and a first-activity dismissal. GNOME's session idle inhibitor also delays automatic lock; Keep display awake is therefore unavailable when current GNOME automatic locking is enabled, not a reason to change the system configuration. Lockdown-disabled native lock is unavailable.
 
 X11 uses XScreenSaver idle queries and memory-only downsampled screen captures. Requires a verifiable unlocked logind session (no screen saver over an unknown lock state), and uses logind's native lock request if available; display-awake uses XScreenSaverSuspend (client-scoped saver/DPMS suspension, released on disconnect) only for a recognized GNOME X11 session with automatic locking already disabled; unknown desktops or lock policy visibly disable the option. macOS uses AppKit behind-window material and an IOPM display assertion; no screenshot permission needed. macOS lock-on-exit is visibly unavailable pending a supported native lock mechanism. OS authentication is not implemented in Boncuk; the optional native lock request is a convenience, not an authenticated barrier or guarantee that input cannot reach another application.
 
-All defaults remain OFF with a 5-minute selected delay. Real monitor timeout, compositing, wake assertions, lock behavior, and multi-monitor acceptance are pending physical tests. No new published release is authorized by this candidate branch.
+All defaults remain OFF with a 5-minute selected delay. Real monitor timeout, compositing, wake assertions, lock behavior, and multi-monitor acceptance are pending physical tests. v0.8.0 is published as an unsigned development prerelease; no v0.8.1 publication is authorized by this candidate branch.
 
 X11 API reference: https://xorg.freedesktop.org/archive/X11R7.5/doc/man/man3/XScreenSaverUnregister.3.html
+
+
+## OP-017 v0.8.1 work-area refinement
+
+Apply blur only to the intersection of each display and its OS-reported usable work area: Windows `Screen.WorkingArea`, GNOME compositor work area, X11 Qt `availableGeometry()`, and macOS `NSScreen.visibleFrame`. Windows and X11 capture only that region in memory; GNOME and AppKit constrain native blur surfaces. Existing animation, input dismissal, wake assertions, lock requests and default values are unchanged. Changes in the reported work area dismiss the ambient overlay rather than retaining a stale rectangle. An invalid or empty reported work area never falls back to a full-screen capture.
+
+Reserved taskbars, panels, docks and the macOS menu bar should remain clear. Windows auto-hide returns full screen, and some X11 multi-monitor/non-reserving panels do not expose their geometry through Qt; hidden/floating panels are not guaranteed excluded by work-area APIs. Their reveal/input and Zorin taskbar behavior need real-device acceptance. Mixed-DPI and negative-coordinate multi-display cases also require acceptance. Tests cover geometry clipping and existing host invariants, not live compositor rendering.

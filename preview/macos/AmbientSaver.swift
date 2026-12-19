@@ -23,12 +23,22 @@ final class AmbientSaver {
     private let restoreLevel: () -> NSWindow.Level
     private var timer: Timer?
     private var backgrounds: [NSPanel] = []
+    private var activeAreas: [CGRect] = []
     private var assertion: IOPMAssertionID = 0
     private var previousIdle: Double?
     private var blocked = false
     var active: Bool { !backgrounds.isEmpty }
     static let delays = [1,3,5,10,15,30]
     static func validatedDelay(_ n:Int?) -> Int { n.flatMap { delays.contains($0) ? $0:nil } ?? 5 }
+    static func workArea(_ frame:CGRect,_ visible:CGRect) -> CGRect? {
+        let area=frame.intersection(visible)
+        return area.isNull || area.isEmpty || area.isInfinite ? nil : area
+    }
+    private func currentAreas() -> [CGRect]? {
+        let screens=NSScreen.screens
+        let areas=screens.compactMap { Self.workArea($0.frame,$0.visibleFrame) }
+        return !areas.isEmpty && areas.count==screens.count ? areas:nil
+    }
     init(pet:NSPanel, allowed:@escaping ()->Bool,
          settings:@escaping ()->(enabled:Bool,minutes:Int,awake:Bool),
          restoreLevel:@escaping ()->NSWindow.Level) {
@@ -53,7 +63,7 @@ final class AmbientSaver {
         previousIdle=idle
         if activity { blocked=false }
         if active {
-            if !pref.enabled || !allowed() || activity || idle<Double(pref.minutes*60){stop()}
+            if !pref.enabled || !allowed() || activity || idle<Double(pref.minutes*60) || currentAreas() != activeAreas {stop()}
             return
         }
         if !blocked && allowed() && idle>=Double(pref.minutes*60) {
@@ -61,18 +71,19 @@ final class AmbientSaver {
         }
     }
     private func start(awake:Bool) {
-        guard let pet=pet,!NSScreen.screens.isEmpty else{return}
-        for screen in NSScreen.screens {
-            let p=AmbientPanel(contentRect:screen.frame,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
+        guard let pet=pet,let areas=currentAreas() else{return}
+        activeAreas=areas
+        for area in areas {
+            let p=AmbientPanel(contentRect:area,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
             p.isReleasedWhenClosed=false;p.hasShadow=false;p.isOpaque=false;p.backgroundColor = .clear
             p.hidesOnDeactivate=false;p.level = .floating
             // Standard user-space windows only; never use a screen-saver or
             // shielding window level which could overlap security UI.
             p.collectionBehavior=[.canJoinAllSpaces,.ignoresCycle]
-            let view=AmbientView(frame:CGRect(origin:.zero,size:screen.frame.size))
+            let view=AmbientView(frame:CGRect(origin:.zero,size:area.size))
             view.blendingMode = .behindWindow;view.material = .hudWindow;view.state = .active
             view.dismiss={[weak self] in self?.stop()}
-            p.contentView=view;p.setFrame(screen.frame,display:true)
+            p.contentView=view;p.setFrame(area,display:true)
             backgrounds.append(p);p.orderFrontRegardless()
         }
         if let first=backgrounds.first {
@@ -89,7 +100,7 @@ final class AmbientSaver {
     func stop() {
         if assertion != 0 { IOPMAssertionRelease(assertion);assertion=0 }
         if !active{return}
-        let closing=backgrounds;backgrounds=[]
+        let closing=backgrounds;backgrounds=[];activeAreas=[]
         for p in closing {p.orderOut(nil);p.contentView=nil;p.close()}
         pet?.level=restoreLevel()
     }

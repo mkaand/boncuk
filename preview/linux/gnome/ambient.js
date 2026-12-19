@@ -4,6 +4,7 @@ import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {workArea} from './ambientGeometry.js';
 
 // GNOME 46 ambient renderer. Never intercept input outside active ambient mode.
 export class AmbientSaver {
@@ -49,8 +50,9 @@ export class AmbientSaver {
     start(prefs){
         const parent=this.pet.get_parent();
         if(!parent||!Main.layoutManager.monitors.length)throw Error('No display available');
-        for(const m of Main.layoutManager.monitors){
-            const actor=new St.Widget({x:m.x,y:m.y,width:m.width,height:m.height,reactive:true,
+        for(const [index,m] of Main.layoutManager.monitors.entries()){
+            const a=workArea(m,Main.layoutManager.getWorkAreaForMonitor(index));
+            const actor=new St.Widget({x:a.x,y:a.y,width:a.width,height:a.height,reactive:true,
                 style:'background-color: rgba(0,0,0,0.13);'});
             // Shell 46 renamed sigma to radius. Compositor blur: no screenshot.
             actor.add_effect(new Shell.BlurEffect({mode:Shell.BlurMode.BACKGROUND,radius:40,brightness:0.85}));

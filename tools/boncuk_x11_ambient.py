@@ -68,6 +68,13 @@ class X11Idle:
             self.display = None
 
 
+def work_area(monitor, available):
+    area = monitor.intersected(available)
+    if area.isEmpty() or area.width()*area.height() > 32000000:
+        raise RuntimeError("Unsupported display work area")
+    return area
+
+
 class AmbientBackground(QLabel):
     def __init__(self, pixmap, geometry, dismiss):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool |
@@ -98,6 +105,7 @@ class AmbientSaver:
     def __init__(self, host, preferences, report):
         self.host, self.preferences, self.report = host, preferences, report
         self.windows = []
+        self.active_areas = []
         self.idle = None
         self.last_idle = None
         self.blocked = False
@@ -176,6 +184,8 @@ class AmbientSaver:
                     self.stop(False)
                 elif activity or idle < self.preferences["saver_delay_minutes"] * 60000:
                     self.stop(True)
+                elif self.current_areas() != self.active_areas:
+                    self.stop(False)
                 return
             if not self.blocked and allowed and idle >= self.preferences["saver_delay_minutes"] * 60000:
                 self.blocked = True
@@ -188,18 +198,23 @@ class AmbientSaver:
             self.blocked = True
             self.report("Screen Saver Mode: " + str(error))
 
+    def current_areas(self):
+        return [work_area(screen.geometry(), screen.availableGeometry())
+                for screen in self.host.app.screens()]
+
     def start(self):
         overlay = self.host.overlay
         visible = overlay.isVisible()
         try:
             overlay.hide()
             images = []
-            for screen in self.host.app.screens():
-                g = screen.geometry()
-                if g.width() < 1 or g.height() < 1 or g.width()*g.height() > 32000000:
-                    raise RuntimeError("Unsupported display dimensions")
-                source = screen.grabWindow(0)
-                if source.isNull():
+            screens = self.host.app.screens()
+            areas = [work_area(screen.geometry(), screen.availableGeometry()) for screen in screens]
+            for screen, g in zip(screens, areas):
+                origin = screen.geometry()
+                # X11 grabWindow(0) offsets are local to this screen.
+                source = screen.grabWindow(0, g.x()-origin.x(), g.y()-origin.y(), g.width(), g.height())
+                if source.isNull() or source.width()*source.height() > 32000000:
                     raise RuntimeError("X11 desktop capture unavailable")
                 blurred = source.scaled(max(1, source.width()//32), max(1, source.height()//32),
                                         Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
@@ -207,6 +222,7 @@ class AmbientSaver:
                 del source
             if not images:
                 raise RuntimeError("No display available")
+            self.active_areas = areas
             for image, g in images:
                 window = AmbientBackground(image, g, lambda: self.stop(True))
                 self.windows.append(window)
@@ -230,6 +246,7 @@ class AmbientSaver:
         if not self.windows:
             return
         windows, self.windows = self.windows, []
+        self.active_areas = []
         if activity and self.preferences["saver_lock_on_exit"]:
             if self.loginctl:
                 try:
