@@ -62,8 +62,9 @@ try {
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-         IgnorableNamespaces="uap rescap">
+         IgnorableNamespaces="uap uap5 rescap">
   <Identity Name="$escapedName" Publisher="$escapedPublisher" Version="$Version" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>Boncuk</DisplayName>
@@ -77,9 +78,14 @@ try {
       <uap:VisualElements DisplayName="Boncuk" Description="Offline desktop cat companion"
         BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <uap5:Extension Category="windows.startupTask" Executable="Boncuk.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="BoncukStartup" Enabled="false" DisplayName="Boncuk" />
+        </uap5:Extension>
+      </Extensions>
     </Application>
   </Applications>
-  <Capabilities><rescap:Capability Name="runFullTrust" /></Capabilities>
+  <Capabilities><Capability Name="internetClient" /><rescap:Capability Name="runFullTrust" /></Capabilities>
 </Package>
 "@
     [IO.File]::WriteAllText((Join-Path $stage 'AppxManifest.xml'), $manifest, (New-Object System.Text.UTF8Encoding($false)))

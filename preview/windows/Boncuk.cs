@@ -715,6 +715,11 @@ namespace Boncuk {
         private readonly Action walkStep;
         private readonly ScaleTransform facing = new ScaleTransform(1, 1);
         private readonly DispatcherTimer timer, fullscreenTimer, sampleTimer, areaTimer;
+#if STORE_BUILD
+        private DispatcherTimer licenseTimer;
+        private StoreLicense storeLicense;
+        private bool licenseBlocked, licenseCheckRunning, purchaseDialogOpen, licensePromptShown;
+#endif
         private readonly AmbientSaver saver;
         private long animationTicks, spriteUpdates;
         private RuntimeSample sample;
@@ -790,6 +795,11 @@ namespace Boncuk {
             startup.DropDownItems.Add(enableStartup);
             startup.DropDownItems.Add(disableStartup);
             startup.DropDownOpening += delegate {
+#if STORE_BUILD
+                enableStartup.Text = "Enable";
+                enableStartup.Enabled = true;
+                disableStartup.Enabled = true;
+#else
                 try {
                     bool enabled = Startup.IsEnabled();
                     startup.Checked = enabled;
@@ -798,10 +808,16 @@ namespace Boncuk {
                     enableStartup.Enabled = !current;
                     disableStartup.Enabled = enabled;
                 } catch (Exception) { enableStartup.Enabled = false; disableStartup.Enabled = false; }
+#endif
             };
             enableStartup.Click += delegate { Dispatcher.BeginInvoke(new Action(() => ChangeStartup(true))); };
             disableStartup.Click += delegate { Dispatcher.BeginInvoke(new Action(() => ChangeStartup(false))); };
             menu.Items.Add(startup);
+#if STORE_BUILD
+            menu.Items.Add("Check Store license / purchase...", null, delegate {
+                Dispatcher.BeginInvoke(new Action(ShowPurchasePrompt));
+            });
+#endif
             var diagnostics = new Forms.ToolStripMenuItem("Diagnostics");
             measureItem = new Forms.ToolStripMenuItem("Measure resources (60 seconds)");
             cancelMeasureItem = new Forms.ToolStripMenuItem("Cancel measurement") { Enabled = false };
@@ -835,9 +851,18 @@ namespace Boncuk {
             areaTimer.Tick += delegate { ClampArea(CurrentArea()); };
             saver = new AmbientSaver(this, () => preferences, () => !AnimationSuspended && IsLoaded,
                 message => tray.ShowBalloonTip(5000,"Boncuk",message,Forms.ToolTipIcon.Warning));
-            Loaded += delegate { saver.Configure(); displayClock.Reset(); Rect selected = CurrentArea(); Left = selected.Left; Top = selected.Bottom - Height; RestartAnimation(); UpdateFullscreenPolling(); };
+            Loaded += delegate { saver.Configure(); displayClock.Reset(); Rect selected = CurrentArea(); Left = selected.Left; Top = selected.Bottom - Height; RestartAnimation(); UpdateFullscreenPolling();
+#if STORE_BUILD
+                StartStoreLicense();
+#endif
+            };
             Closing += delegate { saver.Dispose(); };
-            Closed += delegate { StopMeasurement(); timer.Stop(); areaTimer.Stop(); fullscreenTimer.Stop(); tray.Visible = false; tray.Dispose(); menu.Dispose(); pawIcon.Dispose(); };
+            Closed += delegate {
+#if STORE_BUILD
+                if (licenseTimer != null) licenseTimer.Stop();
+                if (storeLicense != null) storeLicense.Dispose();
+#endif
+                StopMeasurement(); timer.Stop(); areaTimer.Stop(); fullscreenTimer.Stop(); tray.Visible = false; tray.Dispose(); menu.Dispose(); pawIcon.Dispose(); };
         }
 
         // WPF's system-DPI transform is used consistently with WinForms
@@ -860,7 +885,21 @@ namespace Boncuk {
             return cachedArea;
         }
 
-        private void ChangeStartup(bool enabled) {
+        private
+#if STORE_BUILD
+            async
+#endif
+            void ChangeStartup(bool enabled) {
+#if STORE_BUILD
+            if (enabled && MessageBox.Show("Start Boncuk when you sign in to Windows?", "Boncuk Startup", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            try {
+                var state = await PackagedStartup.SetEnabled(enabled);
+                if (enabled && state != Windows.ApplicationModel.StartupTaskState.Enabled)
+                    MessageBox.Show("Windows did not enable startup (" + state + "). Check Windows Startup settings.", "Boncuk Startup", MessageBoxButton.OK, MessageBoxImage.Information);
+                else
+                    MessageBox.Show(enabled ? "Boncuk startup enabled." : "Boncuk startup disabled.", "Boncuk Startup", MessageBoxButton.OK, MessageBoxImage.Information);
+            } catch (Exception ex) { MessageBox.Show("Could not change startup: " + ex.Message, "Boncuk Startup", MessageBoxButton.OK, MessageBoxImage.Warning); }
+#else
             if (enabled && MessageBox.Show("Start this copy of Boncuk when you sign in to Windows? Keep the EXE in a permanent folder. You can disable this at any time from the tray.", "Boncuk Startup", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             try {
                 Startup.SetEnabled(enabled);
@@ -869,7 +908,54 @@ namespace Boncuk {
             } catch (Exception ex) {
                 MessageBox.Show("Could not change startup: " + ex.Message, "Boncuk Startup", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
+#endif
         }
+
+#if STORE_BUILD
+        private void StartStoreLicense() {
+            licenseTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(1) };
+            licenseTimer.Tick += delegate { CheckStoreLicense(); };
+            licenseTimer.Start();
+            CheckStoreLicense();
+        }
+
+        private async void CheckStoreLicense() {
+            if (licenseCheckRunning) return;
+            licenseCheckRunning = true;
+            try {
+                if (storeLicense == null) {
+                    storeLicense = new StoreLicense(this);
+                    storeLicense.Changed += delegate { Dispatcher.BeginInvoke(new Action(CheckStoreLicense)); };
+                }
+                bool active = await storeLicense.IsActive();
+                licenseBlocked = !active;
+                RestartAnimation();
+                if (active) licensePromptShown = false;
+                else if (!licensePromptShown) {
+                    licensePromptShown = true;
+                    ShowPurchasePrompt();
+                }
+            } catch (Exception) {
+                // An unavailable Store is not evidence that an active license expired.
+            } finally { licenseCheckRunning = false; }
+        }
+
+        private async void ShowPurchasePrompt() {
+            if (purchaseDialogOpen || storeLicense == null) return;
+            purchaseDialogOpen = true;
+            try {
+                if (MessageBox.Show(licenseBlocked ?
+                    "Your Boncuk license is no longer active. Purchase Boncuk to continue?" :
+                    "Open the Microsoft Store purchase window for Boncuk?",
+                    "Boncuk", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes) {
+                    await storeLicense.Purchase();
+                    CheckStoreLicense();
+                }
+            } catch (Exception ex) {
+                MessageBox.Show("Could not open the Store purchase window: " + ex.Message, "Boncuk", MessageBoxButton.OK, MessageBoxImage.Warning);
+            } finally { purchaseDialogOpen = false; }
+        }
+#endif
 
         private string SampleState() {
             if (hidden) return "ManualHidden";
@@ -1063,7 +1149,11 @@ namespace Boncuk {
             else if (next <= stepArea.Left) { next = stepArea.Left; direction = 1; }
             stepLeft = next;
         }
-        private bool AnimationSuspended { get { return paused || hidden || autoHidden || pointerDown || settingsOpen; } }
+        private bool AnimationSuspended { get { return paused || hidden || autoHidden || pointerDown || settingsOpen
+#if STORE_BUILD
+            || licenseBlocked
+#endif
+            ; } }
         private void RestartAnimation() {
             if (!IsLoaded) return;
             if (saver != null && AnimationSuspended) saver.Stop(false);

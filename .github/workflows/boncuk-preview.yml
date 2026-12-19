@@ -90,6 +90,20 @@ jobs:
           $resources += "/resource:$((Resolve-Path 'preview/windows/asset-manifest.json').Path),Boncuk.AssetManifest"
           & $csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /warnaserror+ ("/out:$out\Boncuk.exe") ("/win32icon:$icon") @refs @resources $source $pref $startup $motion $diag $saver $versionSource
           if ($LASTEXITCODE -ne 0) { throw 'C# compilation failed' }
+          $storeOut = Join-Path $PWD 'dist-store'
+          New-Item -ItemType Directory -Path $storeOut -Force | Out-Null
+          $sdkRoot = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\UnionMetadata'
+          $winmd = Get-ChildItem -LiteralPath $sdkRoot -Filter Windows.winmd -Recurse -File |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $winmd) { throw 'Windows SDK metadata not found' }
+          $storeRefs = @(
+            '/reference:' + $winmd.FullName
+            '/reference:' + (Join-Path $framework 'System.Runtime.WindowsRuntime.dll')
+            '/reference:' + (Join-Path $framework 'Facades\System.Runtime.dll')
+          )
+          $storeSource = (Resolve-Path 'preview/windows/StoreIntegration.cs').Path
+          & $csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /warnaserror+ /define:STORE_BUILD ("/out:$storeOut\Boncuk.exe") ("/win32icon:$icon") @refs @storeRefs @resources $source $pref $startup $motion $diag $saver $versionSource $storeSource
+          if ($LASTEXITCODE -ne 0) { throw 'Store C# compilation failed' }
           $expected = (Get-Content VERSION -Raw).Trim()
           $product = (Get-Item (Join-Path $out 'Boncuk.exe')).VersionInfo.ProductVersion
           if ($product -ne $expected) { throw "EXE version mismatch: $product" }
@@ -101,7 +115,7 @@ jobs:
           $parts = (Get-Content VERSION -Raw).Trim().Split('.')
           if ($parts.Count -ne 3 -or [int]$parts[0] -ge 65535) { throw 'Invalid Boncuk version for Store mapping' }
           $version = '{0}.{1}.{2}.0' -f ([int]$parts[0] + 1), [int]$parts[1], [int]$parts[2]
-          & ./tools/build_boncuk_msix.ps1 -Executable dist/Boncuk.exe -Icon (Join-Path $env:RUNNER_TEMP 'Boncuk.ico') -Output $package -IdentityName 'Boncuk.Store.Test' -Publisher 'CN=Boncuk Test' -PublisherDisplayName 'Boncuk Test' -Version $version
+          & ./tools/build_boncuk_msix.ps1 -Executable dist-store/Boncuk.exe -Icon (Join-Path $env:RUNNER_TEMP 'Boncuk.ico') -Output $package -IdentityName 'Boncuk.Store.Test' -Publisher 'CN=Boncuk Test' -PublisherDisplayName 'Boncuk Test' -Version $version
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $archive = [IO.Compression.ZipFile]::OpenRead($package)
           try {
@@ -110,6 +124,8 @@ jobs:
             $reader = New-Object IO.StreamReader($entry.Open())
             try { [xml]$xml = $reader.ReadToEnd() } finally { $reader.Dispose() }
             if ($xml.Package.Identity.Name -ne 'Boncuk.Store.Test' -or $xml.Package.Identity.Version -ne $version) { throw 'MSIX identity mismatch' }
+            $startupTask = $xml.SelectSingleNode("//*[local-name()='StartupTask']")
+            if (-not $startupTask -or $startupTask.TaskId -ne 'BoncukStartup' -or $startupTask.Enabled -ne 'false') { throw 'Unexpected startup task' }
             foreach ($name in @('Boncuk.exe','Assets/Square44x44Logo.png','Assets/Square150x150Logo.png','Assets/StoreLogo.png')) {
               if (-not $archive.GetEntry($name)) { throw "MSIX file missing: $name" }
             }
@@ -123,7 +139,7 @@ jobs:
           $parts = (Get-Content VERSION -Raw).Trim().Split('.')
           if ($parts.Count -ne 3 -or [int]$parts[0] -ge 65535) { throw 'Invalid Boncuk version for Store mapping' }
           $version = '{0}.{1}.{2}.0' -f ([int]$parts[0] + 1), [int]$parts[1], [int]$parts[2]
-          & ./tools/build_boncuk_msix.ps1 -Executable dist/Boncuk.exe -Icon (Join-Path $env:RUNNER_TEMP 'Boncuk.ico') -Output (Join-Path $out 'Boncuk-Store-candidate.msix') -IdentityName 'KaanDoan.Boncuk' -Publisher 'CN=C3DE5DB2-4990-45BE-9E0C-674AD2BA9D19' -PublisherDisplayName 'Kaan Doğan' -Version $version
+          & ./tools/build_boncuk_msix.ps1 -Executable dist-store/Boncuk.exe -Icon (Join-Path $env:RUNNER_TEMP 'Boncuk.ico') -Output (Join-Path $out 'Boncuk-Store-candidate.msix') -IdentityName 'KaanDoan.Boncuk' -Publisher 'CN=C3DE5DB2-4990-45BE-9E0C-674AD2BA9D19' -PublisherDisplayName 'Kaan Doğan' -Version $version
           $candidate = Join-Path $out 'Boncuk-Store-candidate.msix'
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $archive = [IO.Compression.ZipFile]::OpenRead($candidate)
@@ -136,7 +152,7 @@ jobs:
                 $xml.Package.Identity.Version -cne $version) { throw 'Store identity mismatch' }
             $stream = $archive.GetEntry('Boncuk.exe').Open()
             try { $packedHash = (Get-FileHash -Algorithm SHA256 -InputStream $stream).Hash } finally { $stream.Dispose() }
-            if ($packedHash -ne (Get-FileHash -Algorithm SHA256 'dist/Boncuk.exe').Hash) { throw 'MSIX executable does not match CI build' }
+            if ($packedHash -ne (Get-FileHash -Algorithm SHA256 'dist-store/Boncuk.exe').Hash) { throw 'MSIX executable does not match Store CI build' }
           } finally { $archive.Dispose() }
           $sum = (Get-FileHash -Algorithm SHA256 (Join-Path $out 'Boncuk-Store-candidate.msix')).Hash.ToLowerInvariant()
           "$sum  Boncuk-Store-candidate.msix" | Set-Content -Encoding utf8 (Join-Path $out 'SHA256SUMS.txt')
