@@ -70,3 +70,5 @@ Pre-Sprint-12 expansion, synchronized v0.8.0 target (publication needs separate 
 OP-017 (v0.8.1 development prerelease): graphical GNOME 46 Debian installer, explicit per-user migration, desktop menu/quit lifecycle, and taskbar-excluding work-area blur on four native hosts. Physical Windows display timeout and Linux v0.8.0/0.8.1 tests remain pending. Owner approved v0.8.1 publication after complete CI; future releases require separate approval.
 
 OP-019 v0.8.2 candidate: investigate Zorin timed Screen Saver failure, handle unchanged work-area notifications and synthetic pointer motion, add session-safe Preview now. GNOME drag works when session-only interaction is enabled. Physical acceptance and explicit publication approval remain pending.
+
+Owner approved v0.8.2 as a normal GitHub release, not marked prerelease. Windows v0.8.1 visual blur PASS; GNOME v0.8.2 and physical monitor timeout tests pending. This release authorization does not extend to later versions.
