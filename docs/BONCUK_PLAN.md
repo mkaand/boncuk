@@ -67,4 +67,4 @@ Pre-Sprint-12 expansion, synchronized v0.8.0 target (publication needs separate 
 - OP-014: Quit/relaunch lifecycle, including native GNOME application menu launcher. Audit existing Windows, X11, macOS tray/menu Quit and normal relaunch.
 - OP-015: optional cross-platform Screen Saver Mode; see [Screen Saver Mode contract](SCREEN_SAVER_MODE.md). Ports to Windows WPF, Linux X11, GNOME 46 and macOS AppKit; do not claim physical parity from virtual CI.
 
-OP-017 (v0.8.1 candidate): graphical GNOME 46 Debian installer, explicit per-user migration, desktop menu/quit lifecycle, and taskbar-excluding work-area blur on four native hosts. Physical Windows display timeout and Linux v0.8.0/0.8.1 tests remain pending. Release approval is separate.
+OP-017 (v0.8.1 development prerelease): graphical GNOME 46 Debian installer, explicit per-user migration, desktop menu/quit lifecycle, and taskbar-excluding work-area blur on four native hosts. Physical Windows display timeout and Linux v0.8.0/0.8.1 tests remain pending. Owner approved v0.8.1 publication after complete CI; future releases require separate approval.
