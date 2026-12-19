@@ -31,6 +31,7 @@ namespace Boncuk {
         private readonly DispatcherTimer timer;
         private readonly List<Window> backgrounds = new List<Window>();
         private bool awake, locked, suspended, disposed, starting;
+        private Drawing.Rectangle[] activeAreas;
         private uint? blockedInput, enteredInput;
         internal bool Active { get { return backgrounds.Count != 0; } }
 
@@ -50,7 +51,30 @@ namespace Boncuk {
             return IdleMilliseconds(2, UInt32.MaxValue - 2) == 5 &&
                 !ShouldEnter(false, true, 300000, 5) && !ShouldEnter(true, false, 300000, 5) &&
                 !ShouldEnter(true, true, 299999, 5) && ShouldEnter(true, true, 300000, 5) &&
-                !ShouldEnter(true, true, 300000, 0);
+                !ShouldEnter(true, true, 300000, 0) &&
+                WorkArea(new Drawing.Rectangle(-1920, 0, 1920, 1080), new Drawing.Rectangle(-1920, 0, 1920, 1040)) == new Drawing.Rectangle(-1920, 0, 1920, 1040) &&
+                WorkArea(new Drawing.Rectangle(0, 0, 1920, 1080), new Drawing.Rectangle(48, 24, 1872, 1056)) == new Drawing.Rectangle(48, 24, 1872, 1056);
+        }
+        internal static Drawing.Rectangle WorkArea(Drawing.Rectangle monitor, Drawing.Rectangle available) {
+            var area = Drawing.Rectangle.Intersect(monitor, available);
+            if (area.Width <= 0 || area.Height <= 0) throw new InvalidOperationException("Invalid display work area");
+            return area;
+        }
+        private static Drawing.Rectangle[] CurrentAreas() {
+            var screens = Forms.Screen.AllScreens;
+            if (screens.Length == 0 || screens.Length > 16) throw new InvalidOperationException("Unsupported display layout");
+            var result = new Drawing.Rectangle[screens.Length];
+            for (int i = 0; i < screens.Length; ++i)
+                result[i] = WorkArea(screens[i].Bounds, screens[i].WorkingArea);
+            return result;
+        }
+        private bool AreasUnchanged() {
+            try {
+                var current = CurrentAreas();
+                if (activeAreas == null || current.Length != activeAreas.Length) return false;
+                for (int i = 0; i < current.Length; ++i) if (current[i] != activeAreas[i]) return false;
+                return true;
+            } catch (Exception) { return false; }
         }
 
         internal void Configure() {
@@ -68,6 +92,7 @@ namespace Boncuk {
             if (Active) {
                 if (!pref.SaverEnabled || !Allowed()) Stop(false);
                 else if (enteredInput != value.Tick) Stop(true);
+                else if (!AreasUnchanged()) Stop(false);
                 return;
             }
             if (blockedInput == value.Tick) return;
@@ -105,14 +130,13 @@ namespace Boncuk {
                 var source = PresentationSource.FromVisual(pet);
                 if (source == null || source.CompositionTarget == null) throw new InvalidOperationException("Display unavailable");
                 System.Windows.Media.Matrix dpi = source.CompositionTarget.TransformToDevice;
-                var screens = Forms.Screen.AllScreens;
-                if (screens.Length == 0 || screens.Length > 16) throw new InvalidOperationException("Unsupported display layout");
+                var areas = CurrentAreas();
                 // Do not capture a frozen duplicate of the pet.
                 if (wasVisible) pet.Hide();
                 DwmFlush();
                 var captures = new List<KeyValuePair<Rect,BitmapSource>>();
-                foreach (var screen in screens)
-                    captures.Add(new KeyValuePair<Rect,BitmapSource>(DisplayGeometry.ToDip(screen.Bounds,dpi.M11,dpi.M22), Blur(screen.Bounds)));
+                foreach (var area in areas)
+                    captures.Add(new KeyValuePair<Rect,BitmapSource>(DisplayGeometry.ToDip(area,dpi.M11,dpi.M22), Blur(area)));
                 foreach (var capture in captures) {
                     var window = new Window {
                         WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
@@ -133,7 +157,7 @@ namespace Boncuk {
                     window.PreviewKeyDown += delegate(object sender, System.Windows.Input.KeyEventArgs e) { e.Handled = true; Stop(true); };
                     backgrounds.Add(window); window.Show();
                 }
-                enteredInput = input;
+                enteredInput = input; activeAreas = areas;
                 if (pref.SaverKeepAwake) {
                     awake = SetThreadExecutionState(Continuous | DisplayRequired) != 0;
                     if (!awake) report("Display wake assertion unavailable; system monitor timeout remains active.");
@@ -157,7 +181,7 @@ namespace Boncuk {
             if (userActivity && preferences().SaverLockOnExit && !locked && !LockWorkStation())
                 report("Windows could not lock the session. Use Win+L to lock it.");
             if (awake) { SetThreadExecutionState(Continuous); awake = false; }
-            var windows = backgrounds.ToArray(); backgrounds.Clear(); enteredInput = null;
+            var windows = backgrounds.ToArray(); backgrounds.Clear(); enteredInput = null; activeAreas = null;
             foreach (var w in windows) { try { w.Content = null; w.Close(); } catch (InvalidOperationException) { } }
             if (!disposed) pet.Topmost = preferences().AlwaysOnTop;
         }

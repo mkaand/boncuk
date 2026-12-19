@@ -138,3 +138,14 @@ console.log('PASS: GNOME Quit dispatch source contract; physical Shell disable/r
 const saverPrefs=preferences({saverEnabled:true,saverDelayMinutes:10,saverKeepAwake:true,saverLockOnExit:true});
 assert.deepEqual([saverPrefs.saverEnabled,saverPrefs.saverDelayMinutes,saverPrefs.saverKeepAwake,saverPrefs.saverLockOnExit],[true,10,true,true]);
 assert.equal(preferences({saverDelayMinutes:0}).saverDelayMinutes,5);
+
+
+// Work-area clipping must respect panel edges, negative coordinates and monitors.
+const {workArea}=await import(pathToFileURL(path.join(root,'ambientGeometry.js')));
+const monitor={x:-1920,y:0,width:1920,height:1080};
+assert.deepEqual(workArea(monitor,{x:-1920,y:24,width:1920,height:1016}),{x:-1920,y:24,width:1920,height:1016});
+assert.deepEqual(workArea(monitor,{x:-1872,y:0,width:1872,height:1080}),{x:-1872,y:0,width:1872,height:1080});
+assert.deepEqual(workArea(monitor,{x:-2000,y:-10,width:2000,height:1080}),{x:-1920,y:0,width:1920,height:1070});
+assert.throws(()=>workArea(monitor,{x:1,y:0,width:1920,height:1080}));
+assert.throws(()=>workArea(monitor,{x:0,y:0,width:0,height:0}));
+console.log('PASS: ambient work-area geometry; actual panel and auto-hide need physical acceptance');

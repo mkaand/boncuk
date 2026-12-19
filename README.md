@@ -1,6 +1,6 @@
 # 🐾 Boncuk
 
-[![Version](https://img.shields.io/badge/version-0.8.0-orange)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.8.1-orange)](VERSION)
 [![Multiplatform CI](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml/badge.svg?branch=main)](https://github.com/mkaand/boncuk/actions/workflows/boncuk-preview.yml)
 [![Code license](https://img.shields.io/badge/code%20license-MIT-blue)](LICENSE)
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D4)](preview/windows/README.md)
@@ -41,18 +41,19 @@ Boncuk is a public fork of [DeskLoaf](https://github.com/freakme83/deskloaf), de
 - Smooth pose transitions, pixel-preserving scaling and ground-aligned walking.
 - Local controls for size, pause, hide and display placement (platform capabilities differ).
 - Windows: standalone WPF EXE with embedded Boncuk sprites, paw-shaped tray icon, local settings, optional startup and fullscreen auto-hide, diagnostics and horizontal drag.
+- Optional Screen Saver Mode blurs the OS-reported desktop work area while keeping reserved taskbars/docks outside the overlay. Auto-hidden/non-reserving panels and mixed-DPI behavior require physical validation.
 - No account, AI subscription, API key or internet connection is required for normal playback.
 
 The original 40 PNGs remain intact. The shared portable runtime contains nine clips and 110 frame entries, including both walk directions. Walk timing is 24 frames at 30 ms per direction. Sleep and grooming use eight frames each; stretch and belly use 20 samples each. Stretch and belly are raster deformations, and sleep/grooming add interpolated frames, not new anatomical artwork.
 
 ## Download and run
 
-**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.8.0 is the development candidate for native lifecycle and Screen Saver Mode; the published v0.7.2, v0.7.1 and v0.7.0 releases remain available. All four platforms are built from the same canonical version and commit. This is not v1.0 Stable.
+**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.8.1 is the development candidate for taskbar-safe ambient blur and a GNOME 46 graphical Debian installer. Published v0.8.0 and older releases remain available. All four platforms are built from the same canonical version and commit. This is not v1.0 Stable.
 
 | Platform | Preview | Instructions |
 | --- | --- | --- |
 | Windows | Native single-file EXE | Download the portable EXE directly or extract the Windows ZIP; no companion asset directory or PowerShell required. [Windows guide](preview/windows/README.md) |
-| Linux GNOME 46 (Wayland) | Native GNOME extension | Offline .run installer or ZIP; explicit extension enablement. [GNOME guide](docs/LINUX_GNOME_PREVIEW.md) |
+| Linux GNOME 46 (Wayland) | Native GNOME extension | Graphical .deb installer (Ubuntu/Zorin GNOME 46); offline .run or ZIP alternatives. Launch Boncuk from the application menu. [GNOME guide](docs/LINUX_GNOME_PREVIEW.md) |
 | Linux X11 | Experimental Qt source preview | X11 session and documented dependencies required. [X11 guide](docs/LINUX_X11_PREVIEW.md) |
 | macOS 13+ | Universal AppKit app (arm64/x86_64) | CI build and native self-test; ad-hoc signed, not notarized. [macOS guide](docs/MACOS_PREVIEW.md) |
 
@@ -91,7 +92,8 @@ The frozen experimental Qt build is not distributed as a product until dependenc
 | v0.6.x animation and autonomous refinements | Tagged alpha.4, 6/6 CI |
 | v0.7.x Custom Pet Platform | Native import across hosts; physical acceptance and user-friendly names pending |
 | Character creation tools | Planned; photos to reviewed pixel art and validated animation package |
-| v0.8.0 development candidate | OP-014 and OP-015; Screen Saver Mode remains experimental, physical acceptance pending |
+| v0.8.0 development prerelease | OP-014 and OP-015; Screen Saver Mode remains experimental, physical acceptance pending |
+| v0.8.1 development candidate | OP-017: desktop work-area blur, graphical GNOME 46 Debian package; physical acceptance pending |
 | Sprint 12 / v1.0 Stable | Trusted Windows signing, SmartScreen acceptance, license audit and official release required |
 
 See [development plan](docs/BONCUK_PLAN.md), [changelog](CHANGELOG.md) and [signing policy](docs/CODE_SIGNING.md).
