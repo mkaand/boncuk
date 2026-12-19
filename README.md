@@ -11,6 +11,19 @@
 
 **A little purr in every pixel.**
 
+## For Boncuk 🐾
+
+<p align="center"><img src="docs/images/boncuk-photo.jpg" alt="Boncuk" width="320"></p>
+
+I created this application inspired by my British Shorthair boy, Boncuk, who was born on January 3, 2024.
+
+Boncuk is a very special part of my family, bringing love and joy into my life. Every day I spend with him means so much to me.
+
+With this little application, I wanted to bring Boncuk onto my screen and share some of the happiness he brings me. I hope he brings a smile to your face, too.
+
+**I’m so glad you’re in my life, Boncuk. ❤️**
+
+
 Boncuk is a free, offline desktop cat companion inspired by my real cat. It walks, rests and plays along your desktop. A native Windows app, a GNOME Wayland extension, a Linux X11 source preview and a universal native macOS app share the same character and behavior contract.
 
 Boncuk is a public fork of [DeskLoaf](https://github.com/freakme83/deskloaf), developed with ChatGPT under the direction of [mkaand](https://github.com/mkaand).
