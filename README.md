@@ -48,7 +48,7 @@ The original 40 PNGs remain intact. The shared portable runtime contains nine cl
 
 ## Download and run
 
-**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.8.3 is the development candidate adding Screen Saver Mode preview to Windows. v0.8.2 remains published. Physical acceptance remains pending. Published v0.8.0 and older releases remain available. All four platforms are built from the same canonical version and commit. This is not v1.0 Stable.
+**Downloads:** [GitHub Releases](https://github.com/mkaand/boncuk/releases). v0.8.3 adds Screen Saver Mode preview to Windows. v0.8.2 remains published. Physical acceptance remains pending. Published v0.8.0 and older releases remain available. All four platforms are built from the same canonical version and commit. This is not v1.0 Stable.
 
 | Platform | Preview | Instructions |
 | --- | --- | --- |
