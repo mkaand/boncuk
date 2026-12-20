@@ -1,5 +1,8 @@
 # Boncuk Microsoft Store listing draft
 
+> Historical preparation notes: Boncuk is now published on Microsoft Store. Publication status, pricing, listing text and outstanding tasks below reflect the earlier preparation stage and may be outdated. Confirm current details in Partner Center. Trial expiry and purchase behavior still require end-to-end verification.
+
+
 Status: draft for the English (United States) Store listing. The product has not been submitted or published. Review wording against the actual Store build and Partner Center settings before copying it.
 
 ## Product name
