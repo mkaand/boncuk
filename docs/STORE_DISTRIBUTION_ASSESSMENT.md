@@ -1,5 +1,8 @@
 # Microsoft Store and Mac App Store preparation
 
+> Historical preparation notes: Boncuk is now published on Microsoft Store. Publication status, pricing, listing text and outstanding tasks below reflect the earlier preparation stage and may be outdated. Confirm current details in Partner Center. Trial expiry and purchase behavior still require end-to-end verification.
+
+
 Status: test packaging in progress. A Microsoft developer account and draft Boncuk Store listing exist. No production Store package has been submitted or published. This document does not authorize a release or change existing distribution or application behavior.
 
 Baseline: Boncuk v0.9.2, commit e8925311ab3fb0dd275be4f01c4461bd2a02f420.
